@@ -42,6 +42,15 @@ impl Head {
     pub const ALL: [(Head, &'static str); 3] = [(Head::ZAxis, "Z axis (knife / pen)"), (Head::Servo, "Servo pen lift"), (Head::Laser, "Laser")];
 }
 
+/// How CutCraft reaches a GRBL machine.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Via {
+    #[default]
+    Usb,
+    Bluetooth,
+    Wifi,
+}
+
 /// Settings for a GRBL machine, kept in the preferences.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -52,6 +61,16 @@ pub struct GrblOptions {
     /// Connect by itself with these settings: shortly after CutCraft starts,
     /// and whenever the machine's port appears (switched on later).
     pub auto_connect: bool,
+    /// How CutCraft reaches the machine: its USB cable (`port`), Bluetooth
+    /// (`bt_port`) or the CutCraft Wi-Fi gateway (`wifi_addr`).
+    pub via: Via,
+    /// The paired machine's outgoing Bluetooth port.
+    pub bt_port: String,
+    /// Older settings' "connect through the Wi-Fi gateway" (now `via`).
+    #[serde(skip_serializing)]
+    pub wifi: bool,
+    /// The Wi-Fi gateway's address.
+    pub wifi_addr: String,
     pub head: Head,
     /// Z heights, mm: travelling and cutting.
     pub z_up: f64,
@@ -82,6 +101,10 @@ impl Default for GrblOptions {
             port: String::new(),
             baud: 115200,
             auto_connect: false,
+            via: Via::Usb,
+            bt_port: String::new(),
+            wifi: false,
+            wifi_addr: "cutgw.local".into(),
             head: Head::ZAxis,
             z_up: 3.0,
             z_down: -1.0,
@@ -250,24 +273,29 @@ impl CricutModel {
         }
     }
 
-    /// The X steps/mm it reports as `$100`, to tell the models apart (they
-    /// share a USB ID and version line).
-    pub fn x_steps(self) -> f64 {
+    /// The X and Y steps/mm it reports as `$100` and `$101`, to tell the
+    /// models apart (they share a USB ID and version line).
+    pub fn steps(self) -> (f64, f64) {
         match self {
-            CricutModel::Maker1 => 11.76,
-            _ => 8.977,
+            CricutModel::Maker3 => (8.977, 10.407),
+            CricutModel::Explore3 => (8.977, 10.556),
+            CricutModel::Maker1 => (11.76, 29.14),
         }
     }
 
-    /// Which model reports `x_steps` as its `$100`.
-    pub fn from_x_steps(x_steps: f64) -> Option<CricutModel> {
-        // a Maker 3 and an Explore 3 both report 8.977: that doesn't tell which
-        CricutModel::Maker1.matches_x_steps(x_steps).then_some(CricutModel::Maker1)
+    /// Whether a machine reporting these steps could be this model (`y`
+    /// not reported yet: X alone, which can't tell a Maker 3 from an Explore 3).
+    pub fn matches_steps(self, x: f64, y: Option<f64>) -> bool {
+        let (sx, sy) = self.steps();
+        (x - sx).abs() < 0.05 && y.is_none_or(|y| (y - sy).abs() < 0.05)
     }
 
-    /// Whether a machine reporting `x_steps` could be this model.
-    pub fn matches_x_steps(self, x_steps: f64) -> bool {
-        (x_steps - self.x_steps()).abs() < 0.05
+    /// The one model that reports these steps, if exactly one does.
+    pub fn from_steps(x: f64, y: Option<f64>) -> Option<CricutModel> {
+        let all = [CricutModel::Maker3, CricutModel::Explore3, CricutModel::Maker1];
+        let mut hits = all.into_iter().filter(|m| m.matches_steps(x, y));
+        let first = hits.next()?;
+        hits.next().is_none().then_some(first)
     }
 
     /// How far either side of each box line the mark scans look: the
@@ -1390,16 +1418,115 @@ pub struct Port {
     pub description: String,
     /// USB vendor and product id, for a USB port.
     pub usb: Option<(u16, u16)>,
+    /// For a Bluetooth port: the paired device's address (12 hex digits),
+    /// or an empty string for one of Windows' incoming ports, which never
+    /// reach a machine.
+    pub bluetooth: Option<String>,
+}
+
+impl Port {
+    /// A Bluetooth port that reaches a paired device (its outgoing port).
+    pub fn bluetooth_out(&self) -> bool {
+        self.bluetooth.as_ref().is_some_and(|a| !a.is_empty())
+    }
+}
+
+/// Bluetooth serial ports on Windows: (COM name, device address or "" for
+/// an incoming port, the paired device's name if known). Each paired device
+/// has one outgoing port, whose device ID ends with its address and
+/// `_C00000000`; the incoming ones carry an all-zero address.
+#[cfg(windows)]
+fn bluetooth_ports() -> Vec<(String, String, String)> {
+    use windows_sys::core::GUID;
+    const GUID_DEVCLASS_PORTS: GUID = GUID::from_u128(0x4d36e978_e325_11ce_bfc1_08002be10318);
+    const GUID_DEVCLASS_BLUETOOTH: GUID = GUID::from_u128(0xe0cbf06c_cd8b_4647_bb8a_263b43f0f974);
+    let names = devices(&GUID_DEVCLASS_BLUETOOTH);
+    devices(&GUID_DEVCLASS_PORTS)
+        .into_iter()
+        .filter(|(id, _)| id.starts_with("BTHENUM\\"))
+        .filter_map(|(id, friendly)| {
+            // "Standard Serial over Bluetooth link (COM18)"
+            let com = friendly.rsplit_once('(').and_then(|(_, c)| c.strip_suffix(')'))?.to_string();
+            let addr = bluetooth_address(&id).unwrap_or_default();
+            // the paired device itself: BTHENUM\DEV_<address>\...
+            let name = if addr.is_empty() { String::new() } else { names.iter().find(|(i, _)| i.starts_with(&format!("BTHENUM\\DEV_{addr}"))).map(|(_, n)| n.clone()).unwrap_or_default() };
+            Some((com, addr, name))
+        })
+        .collect()
+}
+
+/// Present devices of a setup class: (instance ID in capitals, friendly name).
+#[cfg(windows)]
+fn devices(class: &windows_sys::core::GUID) -> Vec<(String, String)> {
+    use windows_sys::Win32::Devices::DeviceAndDriverInstallation::*;
+    let text = |b: &[u16]| String::from_utf16_lossy(&b[..b.iter().position(|c| *c == 0).unwrap_or(b.len())]);
+    let mut out = vec![];
+    unsafe {
+        let h = SetupDiGetClassDevsW(class, std::ptr::null(), std::ptr::null_mut(), DIGCF_PRESENT);
+        if h == 0 || h == -1 {
+            return out;
+        }
+        let mut i = 0;
+        loop {
+            let mut info: SP_DEVINFO_DATA = std::mem::zeroed();
+            info.cbSize = std::mem::size_of::<SP_DEVINFO_DATA>() as u32;
+            if SetupDiEnumDeviceInfo(h, i, &mut info) == 0 {
+                break;
+            }
+            i += 1;
+            let mut id = [0u16; 512];
+            if SetupDiGetDeviceInstanceIdW(h, &info, id.as_mut_ptr(), id.len() as u32, std::ptr::null_mut()) == 0 {
+                continue;
+            }
+            let mut name = [0u16; 256];
+            if SetupDiGetDeviceRegistryPropertyW(h, &info, SPDRP_FRIENDLYNAME, std::ptr::null_mut(), name.as_mut_ptr().cast(), (name.len() * 2) as u32, std::ptr::null_mut()) == 0 {
+                continue;
+            }
+            out.push((text(&id).to_uppercase(), text(&name)));
+        }
+        SetupDiDestroyDeviceInfoList(h);
+    }
+    out
+}
+
+#[cfg(not(windows))]
+fn bluetooth_ports() -> Vec<(String, String, String)> {
+    vec![]
+}
+
+/// The paired device's address from a Bluetooth port's device ID, if it's
+/// an outgoing port (`..._E8EB1B7507BC_C00000000`).
+pub fn bluetooth_address(id: &str) -> Option<String> {
+    let id = id.to_uppercase();
+    let head = id.strip_suffix("_C00000000")?;
+    let addr = head.rsplit(['&', '\\']).next()?;
+    (addr.len() == 12 && addr.chars().all(|c| c.is_ascii_hexdigit()) && addr != "000000000000").then(|| addr.to_string())
+}
+
+/// Whether `port` is a Bluetooth port (opening it makes the connection, which takes a moment).
+pub fn is_bluetooth_port(port: &str) -> bool {
+    bluetooth_ports().iter().any(|(p, _, _)| p.eq_ignore_ascii_case(port))
 }
 
 /// The serial ports on this computer, USB ones first.
 pub fn list_ports() -> Vec<Port> {
-    let mut out: Vec<(bool, Port)> = serialport::available_ports()
+    let bt = bluetooth_ports();
+    let mut out: Vec<(u8, Port)> = serialport::available_ports()
         .unwrap_or_default()
         .into_iter()
         // macOS lists each port twice; the "cu." one is the one to open
         .filter(|p| !p.port_name.starts_with("/dev/tty.") || cfg!(not(target_os = "macos")))
         .map(|p| {
+            if let Some((_, addr, device)) = bt.iter().find(|(name, _, _)| name.eq_ignore_ascii_case(&p.port_name)) {
+                let description = if addr.is_empty() {
+                    "Bluetooth, incoming (doesn't reach a machine)".to_string()
+                } else if !device.is_empty() {
+                    format!("Bluetooth: {device}")
+                } else {
+                    format!("Bluetooth, device …{}", &addr[8..])
+                };
+                return (1, Port { name: p.port_name, description, usb: None, bluetooth: Some(addr.clone()) });
+            }
             let (usb, description) = match &p.port_type {
                 serialport::SerialPortType::UsbPort(u) => {
                     let what = u.product.clone().or(u.manufacturer.clone()).unwrap_or_else(|| "USB serial".into());
@@ -1409,10 +1536,11 @@ pub fn list_ports() -> Vec<Port> {
                 serialport::SerialPortType::PciPort => (None, "Built-in".into()),
                 serialport::SerialPortType::Unknown => (None, "Serial port".into()),
             };
-            (usb.is_some(), Port { name: p.port_name, description, usb })
+            (if usb.is_some() { 0 } else { 2 }, Port { name: p.port_name, description, usb, bluetooth: None })
         })
         .collect();
-    out.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.name.cmp(&b.1.name)));
+    // USB first, then Bluetooth (a machine's own port before Windows' incoming ones)
+    out.sort_by(|a, b| a.0.cmp(&b.0).then(b.1.bluetooth_out().cmp(&a.1.bluetooth_out())).then(a.1.name.cmp(&b.1.name)));
     out.into_iter().map(|(_, p)| p).collect()
 }
 
@@ -1450,9 +1578,10 @@ pub struct GrblState {
     /// Maker 3: the holder to select when the tool isn't known (on connecting,
     /// or after a restart).
     pub preferred_tool: u8,
-    /// The X steps/mm the controller reported (`$100`, from `$$`): tells the
-    /// Cricut models apart.
+    /// The X and Y steps/mm the controller reported (`$100`, `$101`, from
+    /// `$$`): they tell the Cricut models apart.
     pub x_steps: Option<f64>,
+    pub y_steps: Option<f64>,
     pub error: Option<String>,
     /// The conversation, newest last (sent lines start with "> ").
     pub log: VecDeque<String>,
@@ -1663,7 +1792,60 @@ fn log(state: &Arc<Mutex<GrblState>>, line: String) {
     }
 }
 
+/// A port name that means "the Wi-Fi gateway at this address" (port 23 unless given).
+pub const WIFI_PREFIX: &str = "wifi:";
+
+/// The gateway's connection, read and written like a serial port: a read
+/// with nothing to read times out, and the gateway closing it is an error.
+struct NetWire(std::net::TcpStream);
+
+impl Read for NetWire {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        match self.0.read(buf) {
+            Ok(0) if !buf.is_empty() => Err(std::io::Error::new(std::io::ErrorKind::ConnectionAborted, "the Wi-Fi gateway closed the connection (is the machine plugged into it and switched on?)")),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Err(std::io::Error::new(std::io::ErrorKind::TimedOut, e)),
+            r => r,
+        }
+    }
+}
+
+impl Write for NetWire {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// Connect to the Wi-Fi gateway at `addr` (host, or host:port).
+fn open_wifi(addr: &str) -> std::io::Result<NetWire> {
+    let addr = if addr.rsplit_once(':').is_some_and(|(_, p)| p.parse::<u16>().is_ok()) { addr.to_string() } else { format!("{addr}:23") };
+    let sa = std::net::ToSocketAddrs::to_socket_addrs(&addr)?
+        .next()
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, format!("couldn't find {addr} on the network")))?;
+    let sock = std::net::TcpStream::connect_timeout(&sa, Duration::from_secs(5))?;
+    sock.set_nodelay(true)?;
+    sock.set_read_timeout(Some(Duration::from_millis(10)))?;
+    sock.set_write_timeout(Some(Duration::from_millis(500)))?;
+    Ok(NetWire(sock))
+}
+
 fn run(port: &str, baud: u32, dialect: Dialect, rx: mpsc::Receiver<Cmd>, state: Arc<Mutex<GrblState>>) {
+    if let Some(addr) = port.strip_prefix(WIFI_PREFIX) {
+        match open_wifi(addr.trim()) {
+            Ok(w) => return run_on(Box::new(w), dialect, rx, state),
+            Err(e) => {
+                if let Ok(mut s) = state.lock() {
+                    s.error = Some(format!("Couldn't reach the Wi-Fi gateway at {}: {e}", addr.trim()));
+                    s.status = "Not connected".into();
+                    s.closed = true;
+                }
+                return;
+            }
+        }
+    }
+    let p_name = port.to_string();
     let opened = serialport::new(port, baud).timeout(Duration::from_millis(10)).open();
     let mut port = match opened {
         Ok(p) => p,
@@ -1679,6 +1861,14 @@ fn run(port: &str, baud: u32, dialect: Dialect, rx: mpsc::Receiver<Cmd>, state: 
     if dialect == Dialect::Maker3 {
         let _ = port.write_data_terminal_ready(true);
         let _ = port.write_request_to_send(true);
+    }
+    // opening a Bluetooth port makes the connection: it needs 1-1.5 s
+    // before anything sent gets through (and there's no greeting)
+    if is_bluetooth_port(&p_name) {
+        if let Ok(mut s) = state.lock() {
+            s.status = "Connecting over Bluetooth".into();
+        }
+        std::thread::sleep(Duration::from_millis(1500));
     }
     run_on(Box::new(port), dialect, rx, state)
 }
@@ -2314,9 +2504,15 @@ impl Worker {
             return Ok(());
         }
         log(&self.state, line.to_string());
-        if let Some(v) = line.strip_prefix("$100=").and_then(|v| v.trim().parse::<f64>().ok()) {
-            if let Ok(mut s) = self.state.lock() {
-                s.x_steps = Some(v);
+        for (key, y) in [("$100=", false), ("$101=", true)] {
+            if let Some(v) = line.strip_prefix(key).and_then(|v| v.trim().parse::<f64>().ok()) {
+                if let Ok(mut s) = self.state.lock() {
+                    if y {
+                        s.y_steps = Some(v);
+                    } else {
+                        s.x_steps = Some(v);
+                    }
+                }
             }
         }
         if let Some(rest) = line.strip_prefix("[MSG:Tool ") {

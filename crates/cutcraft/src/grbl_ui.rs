@@ -2,7 +2,7 @@
 //! machine is, jog it, set the origin, frame the job and talk to it directly.
 
 use crate::app::App;
-use cutcraft_core::grbl::{self, Dialect, GrblLink, Head};
+use cutcraft_core::grbl::{self, Dialect, GrblLink, Head, Via};
 use cutcraft_core::{cutjob, machines};
 use egui::{Color32, DragValue, RichText, Ui};
 use std::sync::atomic::Ordering;
@@ -34,38 +34,88 @@ pub fn section(app: &mut App, ui: &mut Ui) {
         scan(app, maker3);
     }
     let connected = app.ps.x.grbl.as_ref().is_some_and(|l| !l.state().closed);
+    let o = &mut app.prefs.grbl;
     ui.add_enabled_ui(!connected, |ui| {
         ui.horizontal(|ui| {
-            ui.label("Port");
-            let shown = app.ps.x.grbl_ports.iter().find(|p| p.name == app.prefs.grbl.port).map(|p| format!("{} - {}", p.name, p.description)).unwrap_or_else(|| app.prefs.grbl.port.clone());
-            egui::ComboBox::from_id_salt("grbl_port").selected_text(shown).width(220.0).show_ui(ui, |ui| {
-                for p in &app.ps.x.grbl_ports {
-                    ui.selectable_value(&mut app.prefs.grbl.port, p.name.clone(), format!("{} - {}", p.name, p.description));
-                }
-                if app.ps.x.grbl_ports.is_empty() {
-                    ui.weak("No serial ports found");
-                }
-            });
-            if ui.button("⟳").on_hover_text("Look for serial ports again").clicked() {
-                scan(app, maker3);
-            }
-        });
-        ui.horizontal(|ui| {
-            if !maker3 {
-                ui.label("Speed");
-                egui::ComboBox::from_id_salt("grbl_baud").selected_text(app.prefs.grbl.baud.to_string()).show_ui(ui, |ui| {
-                    for b in BAUDS {
-                        ui.selectable_value(&mut app.prefs.grbl.baud, b, b.to_string());
-                    }
-                });
-            }
-            ui.label("Name");
-            ui.add(egui::TextEdit::singleline(&mut app.prefs.grbl.port).desired_width(110.0)).on_hover_text("Type a port name if it isn't listed, e.g. COM5 or /dev/ttyACM0");
+            ui.radio_value(&mut o.via, Via::Usb, "USB");
+            ui.radio_value(&mut o.via, Via::Bluetooth, "Bluetooth")
+                .on_hover_text("A machine paired with this computer over Bluetooth (the Cricuts on cutcutgo have it built in)");
+            ui.radio_value(&mut o.via, Via::Wifi, "Wi-Fi gateway")
+                .on_hover_text("The machine's USB cable plugged into a CutCraft Wi-Fi gateway (an ESP32-S3 running the firmware in CutCraft's esp32 folder), reached over Wi-Fi");
         });
     });
+    match app.prefs.grbl.via {
+        Via::Wifi => {
+            ui.add_enabled_ui(!connected, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Address");
+                    ui.add(egui::TextEdit::singleline(&mut app.prefs.grbl.wifi_addr).desired_width(180.0))
+                        .on_hover_text("The gateway's name or IP address, e.g. cutgw.local or 192.168.1.50 (port 23 unless you add one)");
+                });
+                if !maker3 {
+                    ui.small("The serial speed is set on the gateway's own settings page.");
+                }
+            });
+        }
+        Via::Bluetooth => {
+            ui.add_enabled_ui(!connected, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Machine");
+                    let ports: Vec<grbl::Port> = app.ps.x.grbl_ports.iter().filter(|p| p.bluetooth_out()).cloned().collect();
+                    let shown = ports.iter().find(|p| p.name == app.prefs.grbl.bt_port).map(port_label).unwrap_or_else(|| app.prefs.grbl.bt_port.clone());
+                    egui::ComboBox::from_id_salt("grbl_bt").selected_text(shown).width(220.0).show_ui(ui, |ui| {
+                        for p in &ports {
+                            ui.selectable_value(&mut app.prefs.grbl.bt_port, p.name.clone(), port_label(p));
+                        }
+                        if ports.is_empty() {
+                            ui.weak("No paired machines");
+                        }
+                    });
+                    if ui.button("⟳").on_hover_text("Look for paired machines again").clicked() {
+                        scan(app, maker3);
+                    }
+                });
+                if !app.ps.x.grbl_ports.iter().any(|p| p.bluetooth_out()) {
+                    ui.small("Pair the machine first in Windows' Bluetooth settings (no PIN is needed), then ⟳.");
+                }
+            });
+        }
+        Via::Usb => {
+            ui.add_enabled_ui(!connected, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label("Port");
+                    let ports: Vec<grbl::Port> = app.ps.x.grbl_ports.iter().filter(|p| p.bluetooth.is_none()).cloned().collect();
+                    let shown = ports.iter().find(|p| p.name == app.prefs.grbl.port).map(|p| format!("{} - {}", p.name, p.description)).unwrap_or_else(|| app.prefs.grbl.port.clone());
+                    egui::ComboBox::from_id_salt("grbl_port").selected_text(shown).width(220.0).show_ui(ui, |ui| {
+                        for p in &ports {
+                            ui.selectable_value(&mut app.prefs.grbl.port, p.name.clone(), format!("{} - {}", p.name, p.description));
+                        }
+                        if ports.is_empty() {
+                            ui.weak("No serial ports found");
+                        }
+                    });
+                    if ui.button("⟳").on_hover_text("Look for serial ports again").clicked() {
+                        scan(app, maker3);
+                    }
+                });
+                ui.horizontal(|ui| {
+                    if !maker3 {
+                        ui.label("Speed");
+                        egui::ComboBox::from_id_salt("grbl_baud").selected_text(app.prefs.grbl.baud.to_string()).show_ui(ui, |ui| {
+                            for b in BAUDS {
+                                ui.selectable_value(&mut app.prefs.grbl.baud, b, b.to_string());
+                            }
+                        });
+                    }
+                    ui.label("Name");
+                    ui.add(egui::TextEdit::singleline(&mut app.prefs.grbl.port).desired_width(110.0)).on_hover_text("Type a port name if it isn't listed, e.g. COM5 or /dev/ttyACM0");
+                });
+            });
+        }
+    }
     ui.horizontal(|ui| {
         if !connected {
-            let can = !app.prefs.grbl.port.trim().is_empty();
+            let can = !target(&app.prefs.grbl).trim().is_empty();
             if ui.add_enabled(can, egui::Button::new(RichText::new("Connect").strong())).clicked() {
                 open_link(app);
             }
@@ -124,10 +174,36 @@ pub fn auto_connect(app: &mut App, ctx: &egui::Context) {
     let now = ctx.input(|i| i.time);
     if app.ps.x.grbl_auto_next == 0.0 {
         app.ps.x.grbl_auto_next = now + 2.0;
+        // look at the ports once (this also brings older settings up to date)
+        let maker3 = grbl::is_maker3(&app.doc.machine);
+        scan(app, maker3);
+        app.ps.x.grbl_scanned = Some(if maker3 { Dialect::Maker3 } else { Dialect::Stock });
     }
     if now < app.ps.x.grbl_auto_next {
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(app.ps.x.grbl_auto_next - now));
         return;
+    }
+    match app.prefs.grbl.via {
+        Via::Wifi => {
+            // no port to watch for: try the gateway every 10 s (each try waits up to 5 s in the background)
+            app.ps.x.grbl_auto_next = now + 10.0;
+            ctx.request_repaint_after(std::time::Duration::from_secs(10));
+            open_link(app);
+            return;
+        }
+        Via::Bluetooth => {
+            // a paired machine's port is there even when it's off: try it every 15 s
+            app.ps.x.grbl_auto_next = now + 15.0;
+            ctx.request_repaint_after(std::time::Duration::from_secs(15));
+            if app.prefs.grbl.bt_port.trim().is_empty() {
+                scan(app, grbl::is_maker3(&app.doc.machine));
+            }
+            if !app.prefs.grbl.bt_port.trim().is_empty() {
+                open_link(app);
+            }
+            return;
+        }
+        Via::Usb => {}
     }
     app.ps.x.grbl_auto_next = now + 3.0;
     ctx.request_repaint_after(std::time::Duration::from_secs(3));
@@ -157,7 +233,8 @@ fn open_link(app: &mut App) {
     let maker3 = grbl::is_maker3(&app.doc.machine);
     let dialect = if maker3 { Dialect::Maker3 } else { Dialect::Stock };
     let baud = if maker3 { 115200 } else { app.prefs.grbl.baud };
-    let link = GrblLink::connect(app.prefs.grbl.port.trim(), baud, dialect);
+    let port = target(&app.prefs.grbl);
+    let link = GrblLink::connect(&port, baud, dialect);
     // the tool last used is most likely still the one in use
     link.prefer_tool(app.prefs.cricut_mut(&app.doc.machine).active_holder);
     // the Explore 3 doesn't home at power-on, and ignores Z until it has
@@ -179,31 +256,77 @@ pub fn quick_connect(app: &mut App) {
     if app.sending {
         return;
     }
+    if app.prefs.grbl.via == Via::Wifi {
+        app.status = format!("Connecting to the Wi-Fi gateway at {}…", app.prefs.grbl.wifi_addr.trim());
+        open_link(app);
+        return;
+    }
     let maker3 = grbl::is_maker3(&app.doc.machine);
     scan(app, maker3);
     app.ps.x.grbl_scanned = Some(if maker3 { Dialect::Maker3 } else { Dialect::Stock });
-    if app.prefs.grbl.port.trim().is_empty() {
-        app.status = "No serial port found: switch the machine on, then try again (or pick the port in the Machine tab)".into();
+    let port = target(&app.prefs.grbl);
+    if port.trim().is_empty() {
+        app.status = if app.prefs.grbl.via == Via::Bluetooth {
+            "No paired machine found: pair it in Windows' Bluetooth settings, or pick it in the Machine tab".into()
+        } else {
+            "No serial port found: switch the machine on, then try again (or pick the port in the Machine tab)".into()
+        };
         return;
     }
-    app.status = format!("Connecting on {}…", app.prefs.grbl.port.trim());
+    app.status = format!("Connecting on {port}…");
     open_link(app);
 }
 
 /// Look for serial ports and pick the likely one.
 fn scan(app: &mut App, maker3: bool) {
     app.ps.x.grbl_ports = grbl::list_ports();
+    let o = &mut app.prefs.grbl;
+    // older settings: the Wi-Fi switch, and a Bluetooth port picked as the USB one
+    if o.wifi {
+        o.wifi = false;
+        o.via = Via::Wifi;
+    }
+    if let Some(p) = app.ps.x.grbl_ports.iter().find(|p| p.name == o.port && p.bluetooth.is_some()) {
+        if p.bluetooth_out() && o.via == Via::Usb {
+            o.bt_port = p.name.clone();
+            o.via = Via::Bluetooth;
+        }
+        o.port.clear();
+    }
+    // Bluetooth: keep the paired machine picked if it's still paired, else the first one
+    if !app.ps.x.grbl_ports.iter().any(|p| p.name == o.bt_port && p.bluetooth_out()) {
+        o.bt_port = app.ps.x.grbl_ports.iter().find(|p| p.bluetooth_out()).map(|p| p.name.clone()).unwrap_or_default();
+    }
+    // USB: a Cricut's own port when it's there
     if maker3 {
         if let Some(p) = app.ps.x.grbl_ports.iter_mut().find(|p| p.usb == Some(grbl::MAKER3_USB)) {
             p.description = "Cricut (cutcutgo)".into();
-            app.prefs.grbl.port = p.name.clone();
+            o.port = p.name.clone();
             return;
         }
     }
-    if app.prefs.grbl.port.is_empty() {
-        if let Some(p) = app.ps.x.grbl_ports.first() {
-            app.prefs.grbl.port = p.name.clone();
+    if o.port.is_empty() {
+        if let Some(p) = app.ps.x.grbl_ports.iter().find(|p| p.bluetooth.is_none()) {
+            o.port = p.name.clone();
         }
+    }
+}
+
+/// What to open for the chosen connection: a serial port, or the Wi-Fi gateway.
+fn target(o: &grbl::GrblOptions) -> String {
+    match o.via {
+        Via::Usb => o.port.trim().to_string(),
+        Via::Bluetooth => o.bt_port.trim().to_string(),
+        Via::Wifi if o.wifi_addr.trim().is_empty() => String::new(),
+        Via::Wifi => format!("{}{}", grbl::WIFI_PREFIX, o.wifi_addr.trim()),
+    }
+}
+
+/// A Bluetooth port as the list shows it: the machine's name first.
+fn port_label(p: &grbl::Port) -> String {
+    match p.description.strip_prefix("Bluetooth: ") {
+        Some(name) => format!("{name} ({})", p.name),
+        None => format!("{} - {}", p.name, p.description),
     }
 }
 
@@ -467,11 +590,11 @@ fn maker3_controls(app: &mut App, ui: &mut Ui, link: &GrblLink, st: &grbl::GrblS
     }
     // the chosen model, against what the machine says it is
     if let (Some(chosen), Some(steps)) = (grbl::cricut_model(&app.doc.machine), st.x_steps) {
-        if !chosen.matches_x_steps(steps) {
-            let actual = grbl::CricutModel::from_x_steps(steps);
+        if !chosen.matches_steps(steps, st.y_steps) {
+            let actual = grbl::CricutModel::from_steps(steps, st.y_steps);
             let what = match actual {
-                Some(m) => format!("an original {}", m.label()),
-                None if (steps - 8.977).abs() < 0.05 => "a Cricut Maker 3 or Explore 3".to_string(),
+                Some(grbl::CricutModel::Maker1) => "an original Cricut Maker".to_string(),
+                Some(m) => format!("a {}", m.label()),
                 None => format!("a different machine (X {steps} steps/mm)"),
             };
             ui.colored_label(Color32::from_rgb(230, 80, 80), format!("This machine looks like {what}, but {} is chosen. Its limits and heights would be wrong: pick the right machine before cutting.", chosen.label()));

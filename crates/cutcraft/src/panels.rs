@@ -2578,8 +2578,9 @@ fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 }
                 ui.horizontal(|ui| {
                     ui.label("Address");
-                    ui.text_edit_singleline(&mut app.ps.tcp_addr);
+                    ui.text_edit_singleline(&mut app.ps.tcp_addr).on_hover_text("host:port, e.g. 192.168.1.60:9100. With no port, 9100");
                 });
+                ui.small("For a USB cutter plugged into a CutCraft Wi-Fi gateway, use the gateway's address, e.g. cutgw.local.");
             }
             Conn::File => {
                 ui.small("Writes the GPGL stream to a file instead of a device.");

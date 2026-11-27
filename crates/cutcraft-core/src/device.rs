@@ -61,7 +61,16 @@ pub struct TcpTransport {
 }
 
 impl TcpTransport {
+    /// `addr` is host:port; with no port, 9100 (the raw printing port, which
+    /// the CutCraft Wi-Fi gateway passes a USB cutter through on).
     pub fn connect(addr: &str) -> Result<Self> {
+        let full;
+        let addr = if addr.rsplit_once(':').is_some_and(|(_, p)| p.parse::<u16>().is_ok()) {
+            addr
+        } else {
+            full = format!("{}:9100", addr.trim());
+            &full
+        };
         let sa = std::net::ToSocketAddrs::to_socket_addrs(addr)?.next().ok_or_else(|| anyhow!("bad address"))?;
         let sock = std::net::TcpStream::connect_timeout(&sa, Duration::from_secs(5))?;
         sock.set_nodelay(true).ok();

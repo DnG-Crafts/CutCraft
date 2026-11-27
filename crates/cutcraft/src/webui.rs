@@ -84,7 +84,7 @@ impl Default for WebState {
 /// Adds an SVG to the design as cuttable shapes (strokes made into
 /// outlines), its longer side `size` mm, grouped at the centre of the page.
 pub fn add_svg(app: &mut App, svg: &str, size: f64, name: &str) -> Result<(), String> {
-    let shapes = io::import_svg_for_cutting(svg.as_bytes(), size).map_err(|e| format!("Couldn't use that SVG: {e}"))?;
+    let shapes = io::import_svg_for_cutting(svg.as_bytes(), size).map_err(|e| crate::i18n::tf("Couldn't use that SVG: {}", &[&e]))?;
     let c = app.doc.page().rect().center();
     let all: Vec<BezPath> = shapes.iter().flat_map(|s| s.world_paths()).collect();
     let middle = cutcraft_core::geom::paths_bbox(&all).map(|b| b.center()).unwrap_or_default();
@@ -123,7 +123,7 @@ pub fn paste_svg(app: &mut App) -> bool {
     }
     let size = app.web.size;
     match add_svg(app, &text, size, "Pasted SVG") {
-        Ok(()) => app.status = "Pasted the SVG from the clipboard".into(),
+        Ok(()) => app.status = crate::i18n::t("Pasted the SVG from the clipboard").into(),
         Err(e) => app.status = e,
     }
     // pasting again takes it again only if it's copied again
@@ -135,7 +135,7 @@ pub fn paste_svg(app: &mut App) -> bool {
 
 pub fn icons_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
-    ui.heading("Icons");
+    ui.heading(crate::i18n::t("Icons"));
     // finished downloads
     if let Some(r) = finished(&mut app.web.icon_job) {
         match r {
@@ -143,31 +143,31 @@ pub fn icons_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 app.web.note = if v.is_empty() { "No icons found - try another word".into() } else { String::new() };
                 app.web.icons = v;
             }
-            Err(e) => app.web.note = format!("Search failed: {e}"),
+            Err(e) => app.web.note = crate::i18n::tf("Search failed: {}", &[&e]),
         }
     }
     if let Some(r) = finished(&mut app.web.link_job) {
         let size = app.web.size;
         match r.and_then(|svg| add_svg(app, &svg, size, "SVG from the web")) {
-            Ok(()) => app.status = "Added the SVG from the link".into(),
+            Ok(()) => app.status = crate::i18n::t("Added the SVG from the link").into(),
             Err(e) => app.web.note = e,
         }
     }
 
     ui.horizontal(|ui| {
-        ui.label("Size");
+        ui.label(crate::i18n::t("Size"));
         crate::panels2::len_field(ui, &mut app.web.size, units);
     })
     .response
-    .on_hover_text("The longer side of an icon or SVG you add");
+    .on_hover_text(crate::i18n::t("The longer side of an icon or SVG you add"));
 
     ui.add_space(4.0);
-    ui.label(RichText::new("Search open icon sets").strong());
+    ui.label(RichText::new(crate::i18n::t("Search open icon sets")).strong());
     let mut go = false;
     ui.horizontal(|ui| {
         let r = ui.add(egui::TextEdit::singleline(&mut app.web.query).hint_text("heart, star, cat…").desired_width(190.0));
         go |= r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        go |= ui.add_enabled(app.web.icon_job.is_none(), egui::Button::new("Search")).clicked();
+        go |= ui.add_enabled(app.web.icon_job.is_none(), egui::Button::new(crate::i18n::t("Search"))).clicked();
     });
     if go && !app.web.query.trim().is_empty() {
         let q = app.web.query.clone();
@@ -198,7 +198,7 @@ pub fn icons_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     if app.web.icon_job.is_some() {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label("Searching…");
+            ui.label(crate::i18n::t("Searching…"));
         });
     } else if !app.web.note.is_empty() {
         ui.label(&app.web.note);
@@ -206,7 +206,7 @@ pub fn icons_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let mut picked = None;
     ui.horizontal_wrapped(|ui| {
         for (i, f) in app.web.icons.iter().enumerate() {
-            let tip = format!("{}\n{} - {} licence", f.icon.id, f.icon.set_name, f.icon.license);
+            let tip = crate::i18n::tf("{}\n{} - {} licence", &[&f.icon.id, &f.icon.set_name, &f.icon.license]);
             if crate::panels2::art_tile(ui, f.icon.id.split(':').nth(1).unwrap_or(&f.icon.id), &f.preview).on_hover_text(tip).clicked() {
                 picked = Some(i);
             }
@@ -219,21 +219,21 @@ pub fn icons_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         };
         let size = app.web.size;
         app.status = match add_svg(app, &svg, size, &id) {
-            Ok(()) => format!("Added {id} from {set} ({licence} licence)"),
+            Ok(()) => crate::i18n::tf("Added {} from {} ({} licence)", &[&id, &set, &licence]),
             Err(e) => e,
         };
     }
     if !app.web.icons.is_empty() {
-        ui.small("Icons come from Iconify's open icon sets. Hover one for its set and licence - some licences ask you to credit the author.");
+        ui.small(crate::i18n::t("Icons come from Iconify's open icon sets. Hover one for its set and licence - some licences ask you to credit the author."));
     }
 
     ui.separator();
-    ui.label(RichText::new("Any SVG from the web").strong());
-    crate::browser::site_button(app, ui, crate::browser::Site::SvgRepo, "Opens SVG Repo in CutCraft - click an icon's Download button and it comes straight into your design");
-    ui.small("Works with SVG Repo and any other site: paste the SVG's link (or its page on SVG Repo), or copy the SVG (SVG Repo's “Copy SVG”) and paste it.");
+    ui.label(RichText::new(crate::i18n::t("Any SVG from the web")).strong());
+    crate::browser::site_button(app, ui, crate::browser::Site::SvgRepo, crate::i18n::t("Opens SVG Repo in CutCraft - click an icon's Download button and it comes straight into your design"));
+    ui.small(crate::i18n::t("Works with SVG Repo and any other site: paste the SVG's link (or its page on SVG Repo), or copy the SVG (SVG Repo's “Copy SVG”) and paste it."));
     ui.horizontal(|ui| {
         ui.add(egui::TextEdit::singleline(&mut app.web.link).hint_text("https://…").desired_width(190.0));
-        if ui.add_enabled(app.web.link_job.is_none() && !app.web.link.trim().is_empty(), egui::Button::new("Import")).clicked() {
+        if ui.add_enabled(app.web.link_job.is_none() && !app.web.link.trim().is_empty(), egui::Button::new(crate::i18n::t("Import"))).clicked() {
             let url = app.web.link.trim().to_string();
             app.web.note = String::new();
             app.web.link_job = Some(spawn(ui.ctx(), move || web::fetch_svg(&url)));
@@ -242,10 +242,10 @@ pub fn icons_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     if app.web.link_job.is_some() {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label("Downloading…");
+            ui.label(crate::i18n::t("Downloading…"));
         });
     }
-    if ui.button("📋 Paste SVG").on_hover_text("Add SVG code copied from a website (Ctrl+V on the canvas does this too)").clicked() {
+    if ui.button(crate::i18n::t("📋 Paste SVG")).on_hover_text(crate::i18n::t("Add SVG code copied from a website (Ctrl+V on the canvas does this too)")).clicked() {
         match clipboard_text() {
             Some(t) if web::looks_like_svg(&t) => {
                 let size = app.web.size;
@@ -257,7 +257,7 @@ pub fn icons_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             _ => app.web.note = "The clipboard doesn't hold SVG code - use the site's “Copy SVG” button first".into(),
         }
     }
-    ui.small("Check each design's licence before selling what you make with it.");
+    ui.small(crate::i18n::t("Check each design's licence before selling what you make with it."));
     None
 }
 
@@ -266,10 +266,10 @@ pub fn icons_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
 const CATEGORIES: [(&str, &str); 6] = [("", "All"), ("sans-serif", "Sans serif"), ("serif", "Serif"), ("display", "Display"), ("handwriting", "Handwriting"), ("monospace", "Monospace")];
 
 pub fn fonts_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
-    ui.heading("Web fonts");
-    ui.label("Add fonts to CutCraft without installing them in Windows.");
+    ui.heading(crate::i18n::t("Web fonts"));
+    ui.label(crate::i18n::t("Add fonts to CutCraft without installing them in Windows."));
 
-    if ui.button("➕ Add font file…").on_hover_text("A .ttf or .otf you've downloaded - from FONT Repo, Google Fonts, dafont or anywhere").clicked() {
+    if ui.button(crate::i18n::t("➕ Add font file…")).on_hover_text(crate::i18n::t("A .ttf or .otf you've downloaded - from FONT Repo, Google Fonts, dafont or anywhere")).clicked() {
         if let Some(files) = rfd::FileDialog::new().add_filter("Fonts", &["ttf", "otf"]).pick_files() {
             let mut added = vec![];
             for f in files {
@@ -282,31 +282,31 @@ pub fn fonts_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             if !added.is_empty() {
                 fonts_changed(app);
                 added.dedup();
-                app.web.font_note = format!("Added {} - pick it in the Text panel's font list", added.join(", "));
+                app.web.font_note = crate::i18n::tf("Added {} - pick it in the Text panel's font list", &[&(added.join(", "))]);
             }
         }
     }
-    crate::browser::site_button(app, ui, crate::browser::Site::FontRepo, "Opens FONT Repo in CutCraft - click a font's download link and it's added straight away");
-    ui.small("Check a font's licence before selling what you make with it - many free fonts are for personal use only.");
+    crate::browser::site_button(app, ui, crate::browser::Site::FontRepo, crate::i18n::t("Opens FONT Repo in CutCraft - click a font's download link and it's added straight away"));
+    ui.small(crate::i18n::t("Check a font's licence before selling what you make with it - many free fonts are for personal use only."));
     ui.separator();
 
-    ui.label(RichText::new("Open-licensed fonts (Fontsource)").strong());
-    ui.small("Over 2,000 fonts, nearly all under the SIL Open Font License - free to use, including for things you sell.");
+    ui.label(RichText::new(crate::i18n::t("Open-licensed fonts (Fontsource)")).strong());
+    ui.small(crate::i18n::t("Over 2,000 fonts, nearly all under the SIL Open Font License - free to use, including for things you sell."));
     if let Some(r) = finished(&mut app.web.fonts_job) {
         match r {
             Ok(v) => app.web.fonts = Some(v),
-            Err(e) => app.web.font_note = format!("Couldn't get the font list: {e}"),
+            Err(e) => app.web.font_note = crate::i18n::tf("Couldn't get the font list: {}", &[&e]),
         }
     }
     if app.web.fonts.is_none() && app.web.fonts_job.is_none() {
-        if ui.button("Show fonts").clicked() {
+        if ui.button(crate::i18n::t("Show fonts")).clicked() {
             app.web.fonts_job = Some(spawn(ui.ctx(), web::font_list));
         }
     }
     if app.web.fonts_job.is_some() {
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label("Getting the font list…");
+            ui.label(crate::i18n::t("Getting the font list…"));
         });
     }
     let done = app.web.adding.as_ref().and_then(|(family, job)| Some((family.clone(), job.lock().ok()?.take()?)));
@@ -324,17 +324,17 @@ pub fn fonts_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                     }
                     if ok {
                         fonts_changed(app);
-                        app.web.font_note = format!("Added {family} - pick it in the Text panel's font list");
+                        app.web.font_note = crate::i18n::tf("Added {} - pick it in the Text panel's font list", &[&family]);
                     }
                 }
-                Err(e) => app.web.font_note = format!("Couldn't download {family}: {e}"),
+                Err(e) => app.web.font_note = crate::i18n::tf("Couldn't download {}: {}", &[&family, &e]),
             }
         }
     } else if let Some((family, _)) = &app.web.adding {
         let family = family.clone();
         ui.horizontal(|ui| {
             ui.spinner();
-            ui.label(format!("Downloading {family}…"));
+            ui.label(crate::i18n::tf("Downloading {}…", &[&family]));
         });
     }
     if !app.web.font_note.is_empty() {
@@ -343,7 +343,7 @@ pub fn fonts_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let Some(fonts) = &app.web.fonts else { return None };
     ui.horizontal(|ui| {
         ui.add(egui::TextEdit::singleline(&mut app.web.font_filter).hint_text("search fonts").desired_width(150.0));
-        egui::ComboBox::from_id_salt("webfont-cat").selected_text(CATEGORIES.iter().find(|c| c.0 == app.web.font_category).map(|c| c.1).unwrap_or("All")).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("webfont-cat").selected_text(CATEGORIES.iter().find(|c| c.0 == app.web.font_category).map(|c| c.1).unwrap_or(crate::i18n::t("All"))).show_ui(ui, |ui| {
             for (k, label) in CATEGORIES {
                 ui.selectable_value(&mut app.web.font_category, k.to_string(), label);
             }
@@ -355,24 +355,24 @@ pub fn fonts_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         .filter(|f| app.web.font_category.is_empty() || f.category == app.web.font_category)
         .filter(|f| filter.is_empty() || f.family.to_lowercase().contains(&filter))
         .collect();
-    ui.small(format!("{} font{}", matches.len(), if matches.len() == 1 { "" } else { "s" }));
+    ui.small(crate::i18n::tf("{} font(s)", &[&(matches.len())]));
     let mut add = None;
     let busy = app.web.adding.is_some();
     egui::Grid::new("webfonts").num_columns(3).striped(true).spacing([8.0, 4.0]).show(ui, |ui| {
         for f in matches.iter().take(300) {
             let have = app.fonts.families().iter().any(|n| n == &f.family);
-            ui.label(&f.family).on_hover_text(format!("{} · {} licence · weights {:?}", f.category, f.license, f.weights));
+            ui.label(&f.family).on_hover_text(crate::i18n::tf("{} · {} licence · weights {}", &[&f.category, &f.license, &format!("{:?}", f.weights)]));
             ui.small(&f.category);
             if have {
-                ui.small("✔ added");
-            } else if ui.add_enabled(!busy, egui::Button::new("Add").small()).clicked() {
+                ui.small(crate::i18n::t("✔ added"));
+            } else if ui.add_enabled(!busy, egui::Button::new(crate::i18n::t("Add")).small()).clicked() {
                 add = Some((*f).clone());
             }
             ui.end_row();
         }
     });
     if matches.len() > 300 {
-        ui.small("Showing the first 300 - search to narrow it down.");
+        ui.small(crate::i18n::t("Showing the first 300 - search to narrow it down."));
     }
     if let Some(f) = add {
         let family = f.family.clone();

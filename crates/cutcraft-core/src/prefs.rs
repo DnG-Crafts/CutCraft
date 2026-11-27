@@ -47,6 +47,8 @@ pub struct Prefs {
     pub nudge_mm: f64,
     pub paste_offset_mm: f64,
     pub dark_mode: bool,
+    /// The interface's language ("en", "de", ...; empty: English).
+    pub language: String,
     pub show_rulers: bool,
     pub recent_files: Vec<String>,
     pub autosave_minutes: u32,
@@ -121,6 +123,7 @@ impl Default for Prefs {
             nudge_mm: 1.0,
             paste_offset_mm: 5.0,
             dark_mode: true,
+            language: String::new(),
             show_rulers: true,
             recent_files: vec![],
             autosave_minutes: 5,

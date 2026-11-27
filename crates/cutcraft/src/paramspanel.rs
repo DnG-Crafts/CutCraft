@@ -55,8 +55,8 @@ pub fn params_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let measure = |doc: &cutcraft_core::doc::Document, kind: &ConstraintKind| Constraint { kind: kind.clone(), value: String::new(), enabled: true }.measure(doc).unwrap_or(0.0);
     let (values, _) = app.doc.params.values();
 
-    ui.heading("Parameters");
-    ui.label(egui::RichText::new("Named values to use in the constraints below, e.g. thickness = 3. A value can be a formula using the parameters above it: thickness * 2 + 0.2").small().weak());
+    ui.heading(crate::i18n::t("Parameters"));
+    ui.label(egui::RichText::new(crate::i18n::t("Named values to use in the constraints below, e.g. thickness = 3. A value can be a formula using the parameters above it: thickness * 2 + 0.2")).small().weak());
     egui::Grid::new("params").num_columns(4).spacing([6.0, 4.0]).show(ui, |ui| {
         for (i, p) in app.doc.params.params.iter_mut().enumerate() {
             if ui.add(egui::TextEdit::singleline(&mut p.name).desired_width(80.0)).gained_focus() {
@@ -69,20 +69,20 @@ pub fn params_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 Some(v) => ui.label(format!("= {v:.3}")),
                 None => ui.colored_label(ui.visuals().error_fg_color, "?"),
             };
-            if ui.small_button("✕").on_hover_text("Remove").clicked() {
+            if ui.small_button("✕").on_hover_text(crate::i18n::t("Remove")).clicked() {
                 changes.push(Change::RemoveParam(i));
             }
             ui.end_row();
         }
     });
-    if ui.button("Add parameter").clicked() {
+    if ui.button(crate::i18n::t("Add parameter")).clicked() {
         changes.push(Change::AddParam);
     }
 
     ui.separator();
-    ui.heading("Constraints");
+    ui.heading(crate::i18n::t("Constraints"));
     ui.label(
-        egui::RichText::new("Locked sizes and distances, in mm (or write 2in, 5cm). The design keeps to them as you edit; type a number or a formula. A distance moves its second shape.")
+        egui::RichText::new(crate::i18n::t("Locked sizes and distances, in mm (or write 2in, 5cm). The design keeps to them as you edit; type a number or a formula. A distance moves its second shape."))
             .small()
             .weak(),
     );
@@ -91,23 +91,23 @@ pub fn params_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         egui::Frame::group(ui.style()).show(ui, |ui| {
             // wrapped rows, so a long description never widens the side panel
             ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut c.enabled, "").on_hover_text("On / off");
+                ui.checkbox(&mut c.enabled, "").on_hover_text(crate::i18n::t("On / off"));
                 ui.label(c.describe(&snapshot));
-                if ui.small_button("✕").on_hover_text("Remove this constraint").clicked() {
+                if ui.small_button("✕").on_hover_text(crate::i18n::t("Remove this constraint")).clicked() {
                     changes.push(Change::RemoveConstraint(i));
                 }
             });
             ui.horizontal_wrapped(|ui| {
                 match &mut c.kind {
                     ConstraintKind::Size { axis, anchor, .. } => {
-                        ui.weak("keep");
+                        ui.weak(crate::i18n::t("keep"));
                         anchor_combo(ui, egui::Id::new(("size-anchor", i)), anchor, *axis);
-                        ui.weak("still");
+                        ui.weak(crate::i18n::t("still"));
                     }
                     ConstraintKind::Distance { axis, from_anchor, to_anchor, .. } => {
-                        ui.weak("from");
+                        ui.weak(crate::i18n::t("from"));
                         anchor_combo(ui, egui::Id::new(("from-anchor", i)), from_anchor, *axis);
-                        ui.weak("to");
+                        ui.weak(crate::i18n::t("to"));
                         anchor_combo(ui, egui::Id::new(("to-anchor", i)), to_anchor, *axis);
                     }
                 }
@@ -122,19 +122,19 @@ pub fn params_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         });
     }
     if app.doc.params.constraints.is_empty() {
-        ui.weak("None yet - select one shape to lock its size, or two to lock the distance between them.");
+        ui.weak(crate::i18n::t("None yet - select one shape to lock its size, or two to lock the distance between them."));
     }
     ui.horizontal_wrapped(|ui| {
         let one = units.len() == 1;
         let two = units.len() == 2;
-        for (label, axis) in [("Lock width", Axis::X), ("Lock height", Axis::Y)] {
-            if ui.add_enabled(one, egui::Button::new(label)).on_disabled_hover_text("Select one shape or group").clicked() {
+        for (label, axis) in [(crate::i18n::t("Lock width"), Axis::X), (crate::i18n::t("Lock height"), Axis::Y)] {
+            if ui.add_enabled(one, egui::Button::new(label)).on_disabled_hover_text(crate::i18n::t("Select one shape or group")).clicked() {
                 let kind = ConstraintKind::Size { shape: units[0], axis, anchor: Anchor::Start };
                 changes.push(Change::Add(kind.clone(), measure(&app.doc, &kind)));
             }
         }
-        for (label, axis) in [("Lock distance across", Axis::X), ("Lock distance down", Axis::Y)] {
-            let tip = "Select two shapes or groups: the larger is the reference, the smaller moves";
+        for (label, axis) in [(crate::i18n::t("Lock distance across"), Axis::X), (crate::i18n::t("Lock distance down"), Axis::Y)] {
+            let tip = crate::i18n::t("Select two shapes or groups: the larger is the reference, the smaller moves");
             if ui.add_enabled(two, egui::Button::new(label)).on_hover_text(tip).on_disabled_hover_text(tip).clicked() {
                 let kind = ConstraintKind::Distance { axis, from: units[0], from_anchor: Anchor::Start, to: units[1], to_anchor: Anchor::Start };
                 changes.push(Change::Add(kind.clone(), measure(&app.doc, &kind)));
@@ -145,7 +145,7 @@ pub fn params_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         ui.colored_label(ui.visuals().warn_fg_color, e);
     }
     ui.add_space(4.0);
-    ui.checkbox(&mut app.prefs.show_constraints, "Show constraints on the canvas");
+    ui.checkbox(&mut app.prefs.show_constraints, crate::i18n::t("Show constraints on the canvas"));
 
     if !changes.is_empty() {
         app.checkpoint_named("Edit parameters");

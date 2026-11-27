@@ -198,7 +198,7 @@ fn draw_grid(page: &Page, painter: &egui::Painter, fit: &Fit) {
 }
 
 fn group_label(app: &App, gi: usize) -> String {
-    app.plan.groups.get(gi).map(|g| g.label.clone()).unwrap_or_default()
+    app.plan.groups.get(gi).map(|g| crate::i18n::tr(&g.label).to_string()).unwrap_or_default()
 }
 
 fn swatch(app: &App, gi: usize) -> Option<Color32> {
@@ -216,33 +216,33 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
     egui::Panel::top("prep-top").show(ui, |ui| {
         ui.add_space(4.0);
         ui.horizontal(|ui| {
-            if ui.button("← Back to design").clicked() {
+            if ui.button(crate::i18n::t("← Back to design")).clicked() {
                 keep = false;
             }
             ui.separator();
-            ui.heading("Prepare to cut");
+            ui.heading(crate::i18n::t("Prepare to cut"));
             ui.separator();
-            ui.label("Mats by");
+            ui.label(crate::i18n::t("Mats by"));
             let mut mode = app.plan.mode;
-            ui.selectable_value(&mut mode, cutjob::GroupMode::Simple, "One material");
-            ui.selectable_value(&mut mode, cutjob::GroupMode::ByColor, "Line colour");
-            ui.selectable_value(&mut mode, cutjob::GroupMode::ByFill, "Fill colour");
-            ui.selectable_value(&mut mode, cutjob::GroupMode::ByLayer, "Layer");
+            ui.selectable_value(&mut mode, cutjob::GroupMode::Simple, crate::i18n::t("One material"));
+            ui.selectable_value(&mut mode, cutjob::GroupMode::ByColor, crate::i18n::t("Line colour"));
+            ui.selectable_value(&mut mode, cutjob::GroupMode::ByFill, crate::i18n::t("Fill colour"));
+            ui.selectable_value(&mut mode, cutjob::GroupMode::ByLayer, crate::i18n::t("Layer"));
             if mode != app.plan.mode {
                 app.plan.mode = mode;
                 rebuild = Some(view.packed);
             }
             ui.separator();
-            ui.label("Copies");
+            ui.label(crate::i18n::t("Copies"));
             let mut copies = app.plan.copies;
-            if ui.add(egui::DragValue::new(&mut copies).range(1..=200)).on_hover_text("Lay out this many copies of the design onto the mats (resets moves you've made)").changed() {
+            if ui.add(egui::DragValue::new(&mut copies).range(1..=200)).on_hover_text(crate::i18n::t("Lay out this many copies of the design onto the mats (resets moves you've made)")).changed() {
                 app.plan.copies = copies;
                 rebuild = Some(true);
             }
-            if ui.button("Pack mats").on_hover_text("Arrange every shape tightly, using as few mats as possible (resets moves you've made)").clicked() {
+            if ui.button(crate::i18n::t("Pack mats")).on_hover_text(crate::i18n::t("Arrange every shape tightly, using as few mats as possible (resets moves you've made)")).clicked() {
                 rebuild = Some(true);
             }
-            if view.packed && app.plan.copies <= 1 && ui.button("Back to design layout").on_hover_text("Put shapes where they are in the design again").clicked() {
+            if view.packed && app.plan.copies <= 1 && ui.button(crate::i18n::t("Back to design layout")).on_hover_text(crate::i18n::t("Put shapes where they are in the design again")).clicked() {
                 rebuild = Some(false);
             }
         });
@@ -251,7 +251,7 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
 
     if view.prep.mats.is_empty() {
         egui::CentralPanel::default().show(ui, |ui| {
-            ui.centered_and_justified(|ui| ui.label("Nothing to cut - give shapes a cut style (Style ▸ Fill & Line) and enable a group in Make ▸ Send."));
+            ui.centered_and_justified(|ui| ui.label(crate::i18n::t("Nothing to cut - give shapes a cut style (Style ▸ Fill & Line) and enable a group in Make ▸ Send.")));
         });
         // honour "Back to design" (and a changed grouping) here too
         if let Some(pack) = rebuild {
@@ -269,7 +269,7 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
     let mut one_mat: Option<(usize, bool)> = None;
     egui::Panel::left("prep-mats").resizable(false).exact_size(210.0).show(ui, |ui| {
         ui.add_space(6.0);
-        ui.label(RichText::new(format!("{} mat{}", view.prep.mats.len(), if view.prep.mats.len() == 1 { "" } else { "s" })).strong());
+        ui.label(RichText::new(crate::i18n::tf("{} mat(s)", &[&(view.prep.mats.len())])).strong());
         egui::ScrollArea::vertical().show(ui, |ui| {
             for mi in 0..view.prep.mats.len() {
                 let gi = view.prep.mats[mi].group;
@@ -283,20 +283,20 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
                                 let (r, _) = ui.allocate_exact_size(egui::vec2(12.0, 12.0), egui::Sense::hover());
                                 ui.painter().rect_filled(r, 3.0, c);
                             }
-                            ui.label(RichText::new(format!("Mat {}", mi + 1)).strong());
+                            ui.label(RichText::new(crate::i18n::tf("Mat {}", &[&(mi + 1)])).strong());
                             if app.doc.pages.len() > 1 {
                                 let pi = view.prep.mats[mi].page;
                                 ui.label(RichText::new(app.doc.pages.get(pi).map(|p| p.name.as_str()).unwrap_or("")).weak());
                             }
                             if view.done.get(mi).copied().unwrap_or(false) {
-                                ui.label(RichText::new("✔ done").color(Color32::from_rgb(60, 180, 90)));
+                                ui.label(RichText::new(crate::i18n::t("✔ done")).color(Color32::from_rgb(60, 180, 90)));
                             }
                         });
                         let (r, _) = ui.allocate_exact_size(egui::vec2(180.0, 150.0), egui::Sense::hover());
                         let mirror = app.plan.groups.get(gi).is_some_and(|g| g.mirror);
                         let fit = Fit::new(media(app, &view, mi), r, mirror);
                         draw_mat(app, &view, mi, ui.painter(), &fit, &[]);
-                        ui.small(format!("{} · {}", group_label(app, gi), app.plan.groups.get(gi).map(|g| g.material.as_str()).unwrap_or("")));
+                        ui.small(format!("{} · {}", group_label(app, gi), app.plan.groups.get(gi).map(|g| crate::i18n::tr(&g.material)).unwrap_or("")));
                     })
                     .response
                     .interact(egui::Sense::click());
@@ -304,12 +304,12 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
                     view.mat = mi;
                     view.sel.clear();
                 }
-                resp.on_hover_text("Right-click to pack just this mat or put it back to the design layout").context_menu(|ui| {
-                    if ui.button("Pack this mat").on_hover_text("Arrange this mat's shapes tightly; anything that doesn't fit goes on a new mat after it").clicked() {
+                resp.on_hover_text(crate::i18n::t("Right-click to pack just this mat or put it back to the design layout")).context_menu(|ui| {
+                    if ui.button(crate::i18n::t("Pack this mat")).on_hover_text(crate::i18n::t("Arrange this mat's shapes tightly; anything that doesn't fit goes on a new mat after it")).clicked() {
                         one_mat = Some((mi, true));
                         ui.close();
                     }
-                    if ui.button("Back to design layout").on_hover_text("Put this mat's shapes where they are in the design").clicked() {
+                    if ui.button(crate::i18n::t("Back to design layout")).on_hover_text(crate::i18n::t("Put this mat's shapes where they are in the design")).clicked() {
                         one_mat = Some((mi, false));
                         ui.close();
                     }
@@ -329,10 +329,10 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
             if added > 0 {
                 view.photos = std::mem::take(&mut view.photos).into_iter().map(|(k, v)| (if k > mi { k + added } else { k }, v)).collect();
             }
-            app.status = if added > 0 { format!("Mat {} packed - {added} more mat{} for what didn't fit", mi + 1, if added == 1 { "" } else { "s" }) } else { format!("Mat {} packed", mi + 1) };
+            app.status = if added > 0 { crate::i18n::tf("Mat {} packed - {} more mat(s) for what didn't fit", &[&(mi + 1), &added]) } else { crate::i18n::tf("Mat {} packed", &[&(mi + 1)]) };
         } else {
             prepare::design_layout_mat(&mut view.prep, mi);
-            app.status = format!("Mat {} is back to the design layout", mi + 1);
+            app.status = crate::i18n::tf("Mat {} is back to the design layout", &[&(mi + 1)]);
         }
         view.mat = mi;
         view.sel.clear();
@@ -343,10 +343,10 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
     let gi = view.prep.mats[mi].group;
     egui::Panel::right("prep-settings").resizable(false).exact_size(320.0).show(ui, |ui| {
         ui.add_space(6.0);
-        ui.heading(format!("Mat {} of {}", mi + 1, view.prep.mats.len()));
+        ui.heading(crate::i18n::tf("Mat {} of {}", &[&(mi + 1), &(view.prep.mats.len())]));
         if app.doc.pages.len() > 1 {
             let pi = view.prep.mats[mi].page;
-            ui.label(RichText::new(format!("From {}", app.doc.pages.get(pi).map(|p| p.name.as_str()).unwrap_or(""))).weak());
+            ui.label(RichText::new(crate::i18n::tf("From {}", &[&(app.doc.pages.get(pi).map(|p| p.name.as_str()).unwrap_or(""))])).weak());
         }
         ui.label(RichText::new(group_label(app, gi)).weak());
         ui.add_space(4.0);
@@ -355,10 +355,10 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
         let maker3_machine = cutcraft_core::grbl::cricut_model(&app.doc.machine);
         if let Some(g) = app.plan.groups.get_mut(gi) {
             egui::Grid::new("prep-mat").num_columns(2).spacing([8.0, 6.0]).show(ui, |ui| {
-                ui.label("Material");
-                egui::ComboBox::from_id_salt("prep-material").selected_text(&g.material).width(190.0).show_ui(ui, |ui| {
+                ui.label(crate::i18n::t("Material"));
+                egui::ComboBox::from_id_salt("prep-material").selected_text(crate::i18n::tr(&g.material)).width(190.0).show_ui(ui, |ui| {
                     for mat in &mats {
-                        if ui.selectable_label(g.material == mat.name, format!("{}  ({})", mat.name, mat.category)).clicked() {
+                        if ui.selectable_label(g.material == mat.name, format!("{}  ({})", crate::i18n::tr(&mat.name), crate::i18n::tr(&mat.category))).clicked() {
                             g.material = mat.name.clone();
                             g.settings = mat.settings.clone();
                             g.mirror = crate::panels::is_iron_on(mat);
@@ -366,49 +366,49 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
                     }
                 });
                 ui.end_row();
-                ui.label("Action");
-                egui::ComboBox::from_id_salt("prep-action").selected_text(g.action.label()).show_ui(ui, |ui| {
+                ui.label(crate::i18n::t("Action"));
+                egui::ComboBox::from_id_salt("prep-action").selected_text(crate::i18n::t(g.action.label())).show_ui(ui, |ui| {
                     for a in CutAction::ALL {
-                        ui.selectable_value(&mut g.action, a, a.label());
+                        ui.selectable_value(&mut g.action, a, crate::i18n::t(a.label()));
                     }
                 });
                 ui.end_row();
-                ui.label("Tool");
-                egui::ComboBox::from_id_salt("prep-tool").selected_text(g.settings.tool.label()).show_ui(ui, |ui| {
+                ui.label(crate::i18n::t("Tool"));
+                egui::ComboBox::from_id_salt("prep-tool").selected_text(crate::i18n::t(g.settings.tool.label())).show_ui(ui, |ui| {
                     for t in CutTool::ALL.into_iter().filter(|t| crate::panels::tool_offered(maker3_machine, *t)) {
-                        ui.selectable_value(&mut g.settings.tool, t, t.label());
+                        ui.selectable_value(&mut g.settings.tool, t, crate::i18n::t(t.label()));
                     }
                 });
                 ui.end_row();
-                ui.label("Mirror");
-                ui.checkbox(&mut g.mirror, "Cut mirror-image").on_hover_text("For iron-on / heat-transfer vinyl, cut from the back");
+                ui.label(crate::i18n::t("Mirror"));
+                ui.checkbox(&mut g.mirror, crate::i18n::t("Cut mirror-image")).on_hover_text(crate::i18n::t("For iron-on / heat-transfer vinyl, cut from the back"));
                 ui.end_row();
             });
         }
-        ui.small("Force, speed and passes are in Make ▸ Send.");
+        ui.small(crate::i18n::t("Force, speed and passes are in Make ▸ Send."));
         ui.separator();
 
         // PixMat
-        ui.label(RichText::new("PixMat").strong());
+        ui.label(RichText::new(crate::i18n::t("PixMat")).strong());
         ui.horizontal_wrapped(|ui| {
             let has = view.photos.contains_key(&mi);
-            if ui.button(if has { "📷 New photo…" } else { "📷 Photo of this mat…" }).on_hover_text("Photograph the loaded mat from above, line it up, then drag shapes onto your material").clicked() {
+            if ui.button(if has { crate::i18n::t("📷 New photo…") } else { crate::i18n::t("📷 Photo of this mat…") }).on_hover_text(crate::i18n::t("Photograph the loaded mat from above, line it up, then drag shapes onto your material")).clicked() {
                 if let Some(path) = rfd::FileDialog::new().add_filter("Images", &["jpg", "jpeg", "png", "bmp", "tif", "tiff", "webp"]).pick_file() {
                     match image::open(&path) {
                         Ok(img) => view.pick = Some(Pick::new(ctx, mi, img.to_rgba8())),
-                        Err(e) => app.status = format!("Couldn't open the photo: {e}"),
+                        Err(e) => app.status = crate::i18n::tf("Couldn't open the photo: {}", &[&e]),
                     }
                 }
             }
             if has {
-                ui.checkbox(&mut view.show_photos, "Show");
-                if ui.button("Remove").clicked() {
+                ui.checkbox(&mut view.show_photos, crate::i18n::t("Show"));
+                if ui.button(crate::i18n::t("Remove")).clicked() {
                     view.photos.remove(&mi);
                 }
             }
         });
         if !view.photos.contains_key(&mi) {
-            ui.small("See your material on the mat: photograph the loaded mat from straight above, then place shapes where the material is.");
+            ui.small(crate::i18n::t("See your material on the mat: photograph the loaded mat from straight above, then place shapes where the material is."));
         }
         ui.separator();
 
@@ -416,17 +416,17 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
         let n_items = view.prep.mats[mi].items.len();
         let sel: Vec<usize> = view.sel.iter().copied().filter(|s| *s < n_items).collect();
         if sel.is_empty() {
-            ui.weak("Drag shapes to move them on the mat; click one (or drag a box round several) to hide them or move them to another mat.");
+            ui.weak(crate::i18n::t("Drag shapes to move them on the mat; click one (or drag a box round several) to hide them or move them to another mat."));
         } else {
             let title = if sel.len() == 1 {
                 prepare::find_shape(&app.doc, view.prep.mats[mi].items[sel[0]].shape).map(|s| s.display_name()).unwrap_or_default()
             } else {
-                format!("{} shapes selected", sel.len())
+                crate::i18n::tf("{} shapes selected", &[&(sel.len())])
             };
             ui.label(RichText::new(title).strong());
             ui.horizontal_wrapped(|ui| {
                 let all_hidden = sel.iter().all(|&s| view.prep.mats[mi].items[s].hidden);
-                if ui.button(if all_hidden { "Show" } else { "Hide" }).on_hover_text("Hidden shapes aren't cut on this mat").clicked() {
+                if ui.button(if all_hidden { crate::i18n::t("Show") } else { crate::i18n::t("Hide") }).on_hover_text(crate::i18n::t("Hidden shapes aren't cut on this mat")).clicked() {
                     for &s in &sel {
                         view.prep.mats[mi].items[s].hidden = !all_hidden;
                     }
@@ -434,9 +434,9 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
                 let others: Vec<usize> = (0..view.prep.mats.len()).filter(|&m| m != mi && view.prep.mats[m].group == gi).collect();
                 if !others.is_empty() {
                     let mut to = None;
-                    egui::ComboBox::from_id_salt("prep-move").selected_text("Move to mat…").show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("prep-move").selected_text(crate::i18n::t("Move to mat…")).show_ui(ui, |ui| {
                         for m in others {
-                            if ui.selectable_label(false, format!("Mat {}", m + 1)).clicked() {
+                            if ui.selectable_label(false, crate::i18n::tf("Mat {}", &[&(m + 1)])).clicked() {
                                 to = Some(m);
                             }
                         }
@@ -457,7 +457,7 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
             app.sending = false;
             app.status = prog.message.clone();
         }
-        let label = if brother { "✂  Send this mat to ScanNCut" } else { "✂  Cut this mat" };
+        let label = if brother { crate::i18n::t("✂  Send this mat to ScanNCut") } else { crate::i18n::t("✂  Cut this mat") };
         let go = egui::Button::new(RichText::new(label).strong().size(16.0).color(Color32::WHITE)).fill(ACCENT).min_size(egui::vec2(ui.available_width(), 36.0)).corner_radius(egui::CornerRadius::same(18));
         if ui.add_enabled(!app.sending, go).clicked() {
             let page = prepare::mat_page(&app.doc, &view.prep.mats[mi]);
@@ -481,17 +481,17 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
         }
         if brother {
             ui.horizontal(|ui| {
-                ui.small("Put the ScanNCut on its home screen first.");
-                if ui.add_enabled(!app.sending, egui::Button::new("💾 Save .fcm…").small()).on_hover_text("Save this mat as a file for CanvasWorkspace or a USB stick").clicked() {
+                ui.small(crate::i18n::t("Put the ScanNCut on its home screen first."));
+                if ui.add_enabled(!app.sending, egui::Button::new(crate::i18n::t("💾 Save .fcm…")).small()).on_hover_text(crate::i18n::t("Save this mat as a file for CanvasWorkspace or a USB stick")).clicked() {
                     let page = prepare::mat_page(&app.doc, &view.prep.mats[mi]);
                     let plan = prepare::mat_plan(&app.plan, &view.prep.mats[mi]);
                     app.save_fcm(&page, &plan, &format!("mat-{}.fcm", mi + 1));
                 }
             });
         } else {
-            ui.small("Uses the connection set up in the Machine tab.");
+            ui.small(crate::i18n::t("Uses the connection set up in the Machine tab."));
         }
-        if mi + 1 < view.prep.mats.len() && ui.button("Next mat →").clicked() {
+        if mi + 1 < view.prep.mats.len() && ui.button(crate::i18n::t("Next mat →")).clicked() {
             view.mat += 1;
             view.sel.clear();
         }
@@ -603,7 +603,7 @@ pub fn show(app: &mut App, ctx: &egui::Context, ui: &mut Ui) -> bool {
                 ui.painter().add(egui::Shape::dashed_line(&pts, Stroke::new(1.0, ACCENT), 5.0, 3.0));
             }
         }
-        let caption = if mirror { "Mirrored for cutting from the back" } else { "As it will be cut" };
+        let caption = if mirror { crate::i18n::t("Mirrored for cutting from the back") } else { crate::i18n::t("As it will be cut") };
         ui.painter().text(rect.left_bottom() + egui::vec2(10.0, -8.0), egui::Align2::LEFT_BOTTOM, caption, egui::FontId::proportional(13.0), ui.visuals().weak_text_color());
     });
 
@@ -645,8 +645,8 @@ fn pick_window(ctx: &egui::Context, view: &mut PrepareView, app: &mut App) {
     let mut done = false;
     let mut cancel = false;
     let (pw, ph) = (pick.photo.width() as f32, pick.photo.height() as f32);
-    let shown = app.place.place(&app.prefs, ctx, "pixmat", egui::Window::new("PixMat - line up the mat").open(&mut open).collapsible(false).default_size([780.0, 640.0])).show(ctx, |ui| {
-        ui.label("Drag the numbered corners onto the corners of the mat's grid (the cutting area): 1 top left, 2 top right, 3 bottom right, 4 bottom left - the top is the end that goes into the machine.");
+    let shown = app.place.place(&app.prefs, ctx, "pixmat", egui::Window::new(crate::i18n::t("PixMat - line up the mat")).open(&mut open).collapsible(false).default_size([780.0, 640.0])).show(ctx, |ui| {
+        ui.label(crate::i18n::t("Drag the numbered corners onto the corners of the mat's grid (the cutting area): 1 top left, 2 top right, 3 bottom right, 4 bottom left - the top is the end that goes into the machine."));
         let avail = ui.available_size() - egui::vec2(0.0, 40.0);
         let k = (avail.x / pw).min(avail.y / ph).max(0.02);
         let (resp, painter) = ui.allocate_painter(egui::vec2(pw * k, ph * k), egui::Sense::click_and_drag());
@@ -685,10 +685,10 @@ fn pick_window(ctx: &egui::Context, view: &mut PrepareView, app: &mut App) {
             pick.drag = None;
         }
         ui.horizontal(|ui| {
-            if ui.button(RichText::new("Use this photo").strong()).clicked() {
+            if ui.button(RichText::new(crate::i18n::t("Use this photo")).strong()).clicked() {
                 done = true;
             }
-            if ui.button("Cancel").clicked() {
+            if ui.button(crate::i18n::t("Cancel")).clicked() {
                 cancel = true;
             }
         });
@@ -703,9 +703,9 @@ fn pick_window(ctx: &egui::Context, view: &mut PrepareView, app: &mut App) {
                 let ci = egui::ColorImage::from_rgba_unmultiplied([out.width() as usize, out.height() as usize], out.as_raw());
                 view.photos.insert(pick.mat, ctx.load_texture(format!("pixmat-{}", pick.mat), ci, egui::TextureOptions::LINEAR));
                 view.show_photos = true;
-                app.status = "PixMat photo placed - drag shapes onto your material".into();
+                app.status = crate::i18n::t("PixMat photo placed - drag shapes onto your material").into();
             }
-            None => app.status = "Those corners don't make a usable shape - try again".into(),
+            None => app.status = crate::i18n::t("Those corners don't make a usable shape - try again").into(),
         }
     } else if !open || cancel {
         view.pick = None;

@@ -21,7 +21,7 @@ pub struct PrintDialog {
 /// Starts printing the current page.
 pub fn start(app: &mut App) {
     if app.doc.page().shapes.iter().all(|s| !app.doc.page().is_visible(s)) && !app.doc.page().regmarks.enabled {
-        app.status = "Nothing to print on this page".into();
+        app.status = crate::i18n::t("Nothing to print on this page").into();
         return;
     }
     #[cfg(windows)]
@@ -29,7 +29,7 @@ pub fn start(app: &mut App) {
         app.status = match windows_print(app.doc.page(), &app.title()) {
             Ok(Some(note)) => note,
             Ok(None) => "Printing cancelled".into(),
-            Err(e) => format!("Couldn't print: {e}"),
+            Err(e) => crate::i18n::tf("Couldn't print: {}", &[&e]),
         };
     }
     #[cfg(not(windows))]
@@ -44,38 +44,38 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
     let Some(mut d) = app.print_dialog.take() else { return };
     let mut open = true;
     let mut send = false;
-    egui::Window::new("Print").collapsible(false).resizable(false).open(&mut open).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
+    egui::Window::new(crate::i18n::t("Print")).collapsible(false).resizable(false).open(&mut open).anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO).show(ctx, |ui| {
         if d.printers.is_empty() {
             ui.label(&d.note);
             return;
         }
         egui::Grid::new("print").num_columns(2).spacing([10.0, 8.0]).show(ui, |ui| {
-            ui.label("Printer");
+            ui.label(crate::i18n::t("Printer"));
             egui::ComboBox::from_id_salt("printer").selected_text(&d.printers[d.printer.min(d.printers.len() - 1)]).show_ui(ui, |ui| {
                 for (i, p) in d.printers.iter().enumerate() {
                     ui.selectable_value(&mut d.printer, i, p);
                 }
             });
             ui.end_row();
-            ui.label("Copies");
+            ui.label(crate::i18n::t("Copies"));
             ui.add(egui::DragValue::new(&mut d.copies).range(1..=99));
             ui.end_row();
         });
-        ui.small("Prints at 100% (actual size) - right for Print & Cut. Set the paper size in the printer's settings to match the page.");
+        ui.small(crate::i18n::t("Prints at 100% (actual size) - right for Print & Cut. Set the paper size in the printer's settings to match the page."));
         if !d.note.is_empty() {
             ui.colored_label(egui::Color32::from_rgb(220, 80, 60), &d.note);
         }
-        if ui.button("Print").clicked() {
+        if ui.button(crate::i18n::t("Print")).clicked() {
             send = true;
         }
     });
     if send {
         match cups_print(app.doc.page(), &d.printers[d.printer.min(d.printers.len() - 1)], d.copies) {
             Ok(()) => {
-                app.status = format!("Sent to {}", d.printers[d.printer.min(d.printers.len() - 1)]);
+                app.status = crate::i18n::tf("Sent to {}", &[&(d.printers[d.printer.min(d.printers.len() - 1)])]);
                 return;
             }
-            Err(e) => d.note = format!("Couldn't print: {e}"),
+            Err(e) => d.note = crate::i18n::tf("Couldn't print: {}", &[&e]),
         }
     }
     if open {
@@ -162,7 +162,7 @@ fn windows_print(page: &cutcraft_core::doc::Page, title: &str) -> anyhow::Result
         Ok(Some(if fits {
             "Sent to the printer at 100% - for Print & Cut, check the printer isn't set to scale or fit to page".into()
         } else {
-            format!("Sent to the printer - but the page ({:.0} x {:.0} mm) is bigger than the paper ({paper_w:.0} x {paper_h:.0} mm), so only part of it prints", page.width, page.height)
+            crate::i18n::tf("Sent to the printer - but the page ({} x {} mm) is bigger than the paper ({} x {} mm), so only part of it prints", &[&format!("{:.0}", page.width), &format!("{:.0}", page.height), &format!("{:.0}", paper_w), &format!("{:.0}", paper_h)])
         }))
     }
 }

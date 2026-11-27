@@ -289,7 +289,7 @@ fn add_dimension(app: &mut App, a: Point, b: Point) {
     text.transform = Affine::translate(at.to_vec2()) * Affine::rotate(angle) * Affine::translate((-lb.center().x, -lb.y1 - 1.5));
     let text = app.add_shape(text);
     app.sel = ops::group(&mut app.doc, &[line, text]);
-    app.status = format!("Dimension {label} - a drawing aid: not cut or printed");
+    app.status = crate::i18n::tf("Dimension {} - a drawing aid: not cut or printed", &[&label]);
 }
 
 /// Trim tool click: delete the piece of outline under the pointer.
@@ -315,11 +315,11 @@ fn face_under(app: &App, p: Point) -> Option<usize> {
 fn build_shapes(app: &mut App, picked: &[usize], delete: bool) {
     let Some((_, faces)) = app.cs.builder.clone() else { return };
     if faces.is_empty() {
-        app.status = "Shape builder: select the overlapping shapes to build with first".into();
+        app.status = crate::i18n::t("Shape builder: select the overlapping shapes to build with first").into();
         return;
     }
     if picked.is_empty() {
-        app.status = "Shape builder: drag across the areas to merge - or Alt-drag to delete them".into();
+        app.status = crate::i18n::t("Shape builder: drag across the areas to merge - or Alt-drag to delete them").into();
         return;
     }
     app.checkpoint_named(if delete { "Shape builder: delete" } else { "Shape builder: merge" });
@@ -330,8 +330,8 @@ fn build_shapes(app: &mut App, picked: &[usize], delete: bool) {
     app.sel = app.doc.page().shapes.iter().map(|s| s.id).filter(|id| !before.contains(id)).collect();
     let n = picked.len();
     app.status = match (delete, made.is_empty()) {
-        (true, _) => format!("Deleted {n} area{}", if n == 1 { "" } else { "s" }),
-        (false, false) => format!("Merged {n} area{} into one shape", if n == 1 { "" } else { "s" }),
+        (true, _) => crate::i18n::tf("Deleted {} area(s)", &[&n]),
+        (false, false) => crate::i18n::tf("Merged {} area(s) into one shape", &[&n]),
         (false, true) => "Shape builder: nothing to merge".into(),
     };
 }
@@ -347,7 +347,7 @@ fn trim_click(app: &mut App, cur: Point, tol: f64) {
             }
             app.status = if gone { "Trimmed away the last piece".into() } else { "Trimmed - Ctrl+Z to undo".into() };
         }
-        None => app.status = "Nothing to trim there: click a piece of a path between lines that cross it".into(),
+        None => app.status = crate::i18n::t("Nothing to trim there: click a piece of a path between lines that cross it").into(),
     }
 }
 
@@ -404,7 +404,7 @@ pub fn status_bar(app: &mut App, ui: &mut egui::Ui) {
             app.sel.clear();
             app.rev += 1;
         }
-        if ui.small_button("+").on_hover_text("Add page").clicked() {
+        if ui.small_button("+").on_hover_text(crate::i18n::t("Add page")).clicked() {
             app.do_action(crate::app::Action::AddPage, ui.ctx());
         }
         ui.separator();
@@ -415,13 +415,7 @@ pub fn status_bar(app: &mut App, ui: &mut egui::Ui) {
         ui.monospace(format!("{:>4.0}%", app.view.zoom / (96.0 / 25.4) * 100.0));
         if let Some(bb) = ops::selection_bbox(&app.doc, &app.sel) {
             ui.separator();
-            ui.label(format!(
-                "{} selected · {:.2} × {:.2} {}",
-                app.sel.len(),
-                bb.width() * u.factor(),
-                bb.height() * u.factor(),
-                u.suffix()
-            ));
+            ui.label(crate::i18n::tf("{} selected · {} × {} {}", &[&(app.sel.len()), &format!("{:.2}", bb.width() * u.factor()), &format!("{:.2}", bb.height() * u.factor()), &(u.suffix())]));
         }
         ui.separator();
         ui.label(&app.status);
@@ -1469,8 +1463,8 @@ fn corner_click(app: &mut App, cur_screen: Pos2, cur: Point, tol: f64) {
     }
     app.status = match (size > 0.0, app.ps.corner_chamfer) {
         (false, _) => "Corner made sharp".into(),
-        (true, false) => format!("Corner rounded ({size:.1} mm)"),
-        (true, true) => format!("Corner chamfered ({size:.1} mm)"),
+        (true, false) => crate::i18n::tf("Corner rounded ({} mm)", &[&format!("{:.1}", size)]),
+        (true, true) => crate::i18n::tf("Corner chamfered ({} mm)", &[&format!("{:.1}", size)]),
     };
 }
 
@@ -1543,7 +1537,7 @@ fn image_erase(app: &mut App, pts: &[Point], restore: bool) {
 /// Select & Erase: clear the area of one colour under the click.
 fn image_select_erase(app: &mut App, cur: Point) {
     let Some(id) = image_at(app, cur, 0.0).into_iter().find(|id| app.doc.page().shape(*id).and_then(|s| s.bbox()).is_some_and(|b| b.contains(cur))) else {
-        app.status = "Select & Erase: click on a picture".into();
+        app.status = crate::i18n::t("Select & Erase: click on a picture").into();
         return;
     };
     let Some(s) = app.doc.page().shape(id) else { return };
@@ -1558,16 +1552,16 @@ fn image_select_erase(app: &mut App, cur: Point) {
                 }
                 img.png = std::sync::Arc::new(png);
             }
-            app.status = format!("Cleared {n} pixels - Ctrl+Z to undo, or use Restore to paint parts back");
+            app.status = crate::i18n::tf("Cleared {} pixels - Ctrl+Z to undo, or use Restore to paint parts back", &[&n]);
         }
-        Err(e) => app.status = format!("Select & Erase: {e}"),
+        Err(e) => app.status = crate::i18n::tf("Select & Erase: {}", &[&e]),
     }
 }
 
 /// Crop: keep only the part of the picture inside `r` (page mm).
 fn image_crop(app: &mut App, r: Rect) {
     let Some(id) = image_at(app, r.center(), 0.0).into_iter().next() else {
-        app.status = "Crop: drag a box over a picture".into();
+        app.status = crate::i18n::t("Crop: drag a box over a picture").into();
         return;
     };
     let Some(s) = app.doc.page().shape(id) else { return };
@@ -1588,9 +1582,9 @@ fn image_crop(app: &mut App, r: Rect) {
                     img.original = original;
                 }
             }
-            app.status = "Cropped - Ctrl+Z to undo".into();
+            app.status = crate::i18n::t("Cropped - Ctrl+Z to undo").into();
         }
-        Err(e) => app.status = format!("Crop: {e}"),
+        Err(e) => app.status = crate::i18n::tf("Crop: {}", &[&e]),
     }
 }
 
@@ -1669,12 +1663,12 @@ fn selection_context_menu(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context)
 
     // Nothing selected → canvas-level items.
     if n == 0 {
-        entry(app, ui, ctx, "Paste", Paste);
-        entry(app, ui, ctx, "Paste in place", PasteInPlace);
-        entry(app, ui, ctx, "Select all", SelectAll);
+        entry(app, ui, ctx, crate::i18n::t("Paste"), Paste);
+        entry(app, ui, ctx, crate::i18n::t("Paste in place"), PasteInPlace);
+        entry(app, ui, ctx, crate::i18n::t("Select all"), SelectAll);
         ui.separator();
-        entry(app, ui, ctx, "Add page", AddPage);
-        entry(app, ui, ctx, "Page setup…", ShowPanel(Panel::Page));
+        entry(app, ui, ctx, crate::i18n::t("Add page"), AddPage);
+        entry(app, ui, ctx, crate::i18n::t("Page setup…"), ShowPanel(Panel::Page));
         return;
     }
 
@@ -1710,141 +1704,141 @@ fn selection_context_menu(app: &mut App, ui: &mut egui::Ui, ctx: &egui::Context)
         };
         if name.is_empty() || name == what { what.to_string() } else { format!("{what}: {name}") }
     } else {
-        format!("{n} objects")
+        crate::i18n::tf("{} objects", &[&n])
     };
     ui.weak(title);
     ui.separator();
 
-    entry(app, ui, ctx, "Cut", Cut);
-    entry(app, ui, ctx, "Copy", Copy);
-    entry(app, ui, ctx, "Duplicate", Duplicate);
-    entry(app, ui, ctx, "Delete", Delete);
+    entry(app, ui, ctx, crate::i18n::tc("clipboard", crate::i18n::t("Cut")), Cut);
+    entry(app, ui, ctx, crate::i18n::t("Copy"), Copy);
+    entry(app, ui, ctx, crate::i18n::t("Duplicate"), Duplicate);
+    entry(app, ui, ctx, crate::i18n::t("Delete"), Delete);
     ui.separator();
 
     // ---- pictures
     if has_picture && has_cutting_shape(app, &sel) && !all(is_picture) {
-        if ui.button("Keep picture inside shape").on_hover_text("Removes the picture outside the selected shape").clicked() {
+        if ui.button(crate::i18n::t("Keep picture inside shape")).on_hover_text(crate::i18n::t("Removes the picture outside the selected shape")).clicked() {
             crate::panels2::mask_with_shape(app, true);
             ui.close();
         }
-        if ui.button("Cut shape out of picture").on_hover_text("Removes the picture inside the selected shape").clicked() {
+        if ui.button(crate::i18n::t("Cut shape out of picture")).on_hover_text(crate::i18n::t("Removes the picture inside the selected shape")).clicked() {
             crate::panels2::mask_with_shape(app, false);
             ui.close();
         }
         ui.separator();
     }
     if n == 1 && has_picture {
-        entry(app, ui, ctx, "Image tools (adjust, remove background…)…", ShowPanel(Panel::Image));
-        entry_tip(app, ui, ctx, "Trace to cut lines…", "Make cut lines from the picture", ShowPanel(Panel::Trace));
-        tool_entry(app, ui, "Erase part of the picture", "Rub out parts of the picture with the Image eraser", Tool::ImageEraser);
+        entry(app, ui, ctx, crate::i18n::t("Image tools (adjust, remove background…)…"), ShowPanel(Panel::Image));
+        entry_tip(app, ui, ctx, crate::i18n::t("Trace to cut lines…"), crate::i18n::t("Make cut lines from the picture"), ShowPanel(Panel::Trace));
+        tool_entry(app, ui, crate::i18n::t("Erase part of the picture"), crate::i18n::t("Rub out parts of the picture with the Image eraser"), Tool::ImageEraser);
         ui.separator();
     }
     if has_picture_group {
-        entry_tip(app, ui, ctx, "Ungroup to edit the picture", "Separates the picture from its cut line so you can adjust or cut it. The cut line stays set not to print.", Ungroup);
+        entry_tip(app, ui, ctx, crate::i18n::t("Ungroup to edit the picture"), crate::i18n::t("Separates the picture from its cut line so you can adjust or cut it. The cut line stays set not to print."), Ungroup);
         ui.separator();
     }
 
     // ---- flattened
     if has_flattened {
-        entry_tip(app, ui, ctx, "Unflatten", "Brings back the original shapes, editable", Unflatten);
+        entry_tip(app, ui, ctx, crate::i18n::t("Unflatten"), crate::i18n::t("Brings back the original shapes, editable"), Unflatten);
         ui.separator();
     }
 
     // ---- text
     if has_text {
-        entry(app, ui, ctx, "Edit text…", ShowPanel(Panel::Text));
-        entry(app, ui, ctx, "Ungroup to letters", UngroupLetters);
-        entry(app, ui, ctx, "Ungroup to lines", UngroupLines);
-        entry_tip(app, ui, ctx, "Convert to path", "Turns the text into ordinary shapes (no longer editable as text)", ConvertToPath);
+        entry(app, ui, ctx, crate::i18n::t("Edit text…"), ShowPanel(Panel::Text));
+        entry(app, ui, ctx, crate::i18n::t("Ungroup to letters"), UngroupLetters);
+        entry(app, ui, ctx, crate::i18n::t("Ungroup to lines"), UngroupLines);
+        entry_tip(app, ui, ctx, crate::i18n::t("Convert to path"), crate::i18n::t("Turns the text into ordinary shapes (no longer editable as text)"), ConvertToPath);
         ui.separator();
     }
 
     // ---- shapes
     if n == 1 && any(is_shape) {
-        tool_entry(app, ui, "Edit points", "Move, add or delete the shape's points (A)", Tool::Node);
-        entry_tip(app, ui, ctx, "Offset / outline…", "Grow or shrink the shape by a distance", ShowPanel(Panel::Modify));
+        tool_entry(app, ui, crate::i18n::t("Edit points"), crate::i18n::t("Move, add or delete the shape's points (A)"), Tool::Node);
+        entry_tip(app, ui, ctx, crate::i18n::t("Offset / outline…"), crate::i18n::t("Grow or shrink the shape by a distance"), ShowPanel(Panel::Modify));
         if any(|k| matches!(k, Kind::Shape { compound: true, .. })) {
-            entry_tip(app, ui, ctx, "Release compound path", "Splits the shape into its separate pieces", ReleaseCompound);
+            entry_tip(app, ui, ctx, crate::i18n::t("Release compound path"), crate::i18n::t("Splits the shape into its separate pieces"), ReleaseCompound);
         }
         ui.separator();
     }
     if has_warp {
-        tool_entry(app, ui, "Edit warp", "Drag the warp's handles", Tool::Node);
-        entry(app, ui, ctx, "Convert to path", ConvertToPath);
+        tool_entry(app, ui, crate::i18n::t("Edit warp"), crate::i18n::t("Drag the warp's handles"), Tool::Node);
+        entry(app, ui, ctx, crate::i18n::t("Convert to path"), ConvertToPath);
         ui.separator();
     }
 
     // ---- several objects
     if n >= 2 {
-        entry(app, ui, ctx, "Group", Group);
+        entry(app, ui, ctx, crate::i18n::t("Group"), Group);
         if combinable {
-            ui.menu_button("Combine", |ui| {
-                entry_tip(app, ui, ctx, "Weld (union)", "Joins the shapes into one", Weld);
-                entry_tip(app, ui, ctx, "Subtract", "Cuts the top shape out of the one below", Subtract);
-                entry_tip(app, ui, ctx, "Subtract all", "Cuts every other shape out of the bottom one", SubtractAll);
-                entry_tip(app, ui, ctx, "Intersect", "Keeps only where the shapes overlap", Intersect);
-                entry_tip(app, ui, ctx, "Exclude", "Keeps only where they don't overlap", Exclude);
-                entry_tip(app, ui, ctx, "Unite (keep parts)", "One shape with every overlap kept as its own piece", Unite);
-                entry_tip(app, ui, ctx, "Divide", "Slices the shapes into every separate region", Divide);
+            ui.menu_button(crate::i18n::t("Combine"), |ui| {
+                entry_tip(app, ui, ctx, crate::i18n::t("Weld (union)"), crate::i18n::t("Joins the shapes into one"), Weld);
+                entry_tip(app, ui, ctx, crate::i18n::t("Subtract"), crate::i18n::t("Cuts the top shape out of the one below"), Subtract);
+                entry_tip(app, ui, ctx, crate::i18n::t("Subtract all"), crate::i18n::t("Cuts every other shape out of the bottom one"), SubtractAll);
+                entry_tip(app, ui, ctx, crate::i18n::t("Intersect"), crate::i18n::t("Keeps only where the shapes overlap"), Intersect);
+                entry_tip(app, ui, ctx, crate::i18n::t("Exclude"), crate::i18n::t("Keeps only where they don't overlap"), Exclude);
+                entry_tip(app, ui, ctx, crate::i18n::t("Unite (keep parts)"), crate::i18n::t("One shape with every overlap kept as its own piece"), Unite);
+                entry_tip(app, ui, ctx, crate::i18n::t("Divide"), crate::i18n::t("Slices the shapes into every separate region"), Divide);
             });
             if all(is_shape) {
-                entry_tip(app, ui, ctx, "Make compound path", "One shape with holes where they overlap", MakeCompound);
+                entry_tip(app, ui, ctx, crate::i18n::t("Make compound path"), crate::i18n::t("One shape with holes where they overlap"), MakeCompound);
             }
         }
-        ui.menu_button("Align", |ui| {
-            entry(app, ui, ctx, "Left", Align(ops::AlignMode::Left));
-            entry(app, ui, ctx, "Centre", Align(ops::AlignMode::CenterH));
-            entry(app, ui, ctx, "Right", Align(ops::AlignMode::Right));
-            entry(app, ui, ctx, "Top", Align(ops::AlignMode::Top));
-            entry(app, ui, ctx, "Middle", Align(ops::AlignMode::Middle));
-            entry(app, ui, ctx, "Bottom", Align(ops::AlignMode::Bottom));
-            entry(app, ui, ctx, "Centre both", Align(ops::AlignMode::Center));
+        ui.menu_button(crate::i18n::t("Align"), |ui| {
+            entry(app, ui, ctx, crate::i18n::t("Left"), Align(ops::AlignMode::Left));
+            entry(app, ui, ctx, crate::i18n::t("Centre"), Align(ops::AlignMode::CenterH));
+            entry(app, ui, ctx, crate::i18n::t("Right"), Align(ops::AlignMode::Right));
+            entry(app, ui, ctx, crate::i18n::t("Top"), Align(ops::AlignMode::Top));
+            entry(app, ui, ctx, crate::i18n::t("Middle"), Align(ops::AlignMode::Middle));
+            entry(app, ui, ctx, crate::i18n::t("Bottom"), Align(ops::AlignMode::Bottom));
+            entry(app, ui, ctx, crate::i18n::t("Centre both"), Align(ops::AlignMode::Center));
             if n >= 3 {
                 ui.separator();
-                entry(app, ui, ctx, "Distribute horizontally", DistributeH);
-                entry(app, ui, ctx, "Distribute vertically", DistributeV);
+                entry(app, ui, ctx, crate::i18n::t("Distribute horizontally"), DistributeH);
+                entry(app, ui, ctx, crate::i18n::t("Distribute vertically"), DistributeV);
             }
         });
-        entry_tip(app, ui, ctx, "Fit into box", "Scale the rest into the largest selected shape", FitIntoBox);
+        entry_tip(app, ui, ctx, crate::i18n::t("Fit into box"), crate::i18n::t("Scale the rest into the largest selected shape"), FitIntoBox);
         ui.separator();
     }
     if has_group && !has_picture_group {
-        entry(app, ui, ctx, "Ungroup", Ungroup);
+        entry(app, ui, ctx, crate::i18n::t("Ungroup"), Ungroup);
     }
 
-    ui.menu_button("Arrange", |ui| {
-        entry(app, ui, ctx, "Bring to front", Arrange(ops::Arrange::Front));
-        entry(app, ui, ctx, "Bring forward", Arrange(ops::Arrange::Forward));
-        entry(app, ui, ctx, "Send backward", Arrange(ops::Arrange::Backward));
-        entry(app, ui, ctx, "Send to back", Arrange(ops::Arrange::Back));
+    ui.menu_button(crate::i18n::t("Arrange"), |ui| {
+        entry(app, ui, ctx, crate::i18n::t("Bring to front"), Arrange(ops::Arrange::Front));
+        entry(app, ui, ctx, crate::i18n::t("Bring forward"), Arrange(ops::Arrange::Forward));
+        entry(app, ui, ctx, crate::i18n::t("Send backward"), Arrange(ops::Arrange::Backward));
+        entry(app, ui, ctx, crate::i18n::t("Send to back"), Arrange(ops::Arrange::Back));
     });
-    ui.menu_button("Transform", |ui| {
-        entry(app, ui, ctx, "Flip horizontal", FlipH);
-        entry(app, ui, ctx, "Flip vertical", FlipV);
-        entry(app, ui, ctx, "Rotate 90° right", Rotate(90.0));
-        entry(app, ui, ctx, "Rotate 90° left", Rotate(-90.0));
-        entry(app, ui, ctx, "Rotate 180°", Rotate(180.0));
+    ui.menu_button(crate::i18n::t("Transform"), |ui| {
+        entry(app, ui, ctx, crate::i18n::t("Flip horizontal"), FlipH);
+        entry(app, ui, ctx, crate::i18n::t("Flip vertical"), FlipV);
+        entry(app, ui, ctx, crate::i18n::t("Rotate 90° right"), Rotate(90.0));
+        entry(app, ui, ctx, crate::i18n::t("Rotate 90° left"), Rotate(-90.0));
+        entry(app, ui, ctx, crate::i18n::t("Rotate 180°"), Rotate(180.0));
     });
     ui.separator();
 
     // ---- effects, for what they make sense on
     if prints && !has_flattened {
-        entry_tip(app, ui, ctx, "Flatten (print then cut)", "Turns what's selected into one printed picture with a cut line round it", Flatten);
+        entry_tip(app, ui, ctx, crate::i18n::t("Flatten (print then cut)"), crate::i18n::t("Turns what's selected into one printed picture with a cut line round it"), Flatten);
     }
     if !any(|k| matches!(k, Kind::Picture | Kind::PictureGroup | Kind::Flattened)) {
-        ui.menu_button("Effects", |ui| {
-            entry(app, ui, ctx, "Distort / live effects…", ShowPanel(Panel::Distort));
-            entry(app, ui, ctx, "Warp…", ShowPanel(Panel::Warp));
-            entry(app, ui, ctx, "Path tools (hull, lattice, knockout…)…", ShowPanel(Panel::PathTools));
-            entry(app, ui, ctx, "Stipple, emboss & pop-up…", ShowPanel(Panel::Effects));
+        ui.menu_button(crate::i18n::t("Effects"), |ui| {
+            entry(app, ui, ctx, crate::i18n::t("Distort / live effects…"), ShowPanel(Panel::Distort));
+            entry(app, ui, ctx, crate::i18n::t("Warp…"), ShowPanel(Panel::Warp));
+            entry(app, ui, ctx, crate::i18n::t("Path tools (hull, lattice, knockout…)…"), ShowPanel(Panel::PathTools));
+            entry(app, ui, ctx, crate::i18n::t("Stipple, emboss & pop-up…"), ShowPanel(Panel::Effects));
         });
         if any(|k| matches!(k, Kind::Group)) {
-            entry(app, ui, ctx, "Convert to path", ConvertToPath);
+            entry(app, ui, ctx, crate::i18n::t("Convert to path"), ConvertToPath);
         }
     }
-    entry(app, ui, ctx, "Fill sheet with copies…", ShowPanel(Panel::Replicate));
+    entry(app, ui, ctx, crate::i18n::t("Fill sheet with copies…"), ShowPanel(Panel::Replicate));
     ui.separator();
-    entry(app, ui, ctx, "Deselect", Deselect);
+    entry(app, ui, ctx, crate::i18n::t("Deselect"), Deselect);
 }
 
 // ------------------------------------------------------------------ interaction
@@ -2001,7 +1995,7 @@ fn interact(app: &mut App, resp: &egui::Response, ctx: &egui::Context) {
                     ang = (ang / step).round() * step;
                 }
                 apply_transforms(app, &orig, Affine::rotate_about(ang, c));
-                app.status = format!("Rotate {:.1}°", ang.to_degrees());
+                app.status = crate::i18n::tf("Rotate {}°", &[&format!("{:.1}", ang.to_degrees())]);
             }
             Drag::Build { picked } => {
                 let f = app.cs.builder.as_ref().and_then(|(_, faces)| cutcraft_core::shapebuilder::face_at(faces, cur));
@@ -2104,7 +2098,7 @@ fn interact(app: &mut App, resp: &egui::Response, ctx: &egui::Context) {
             Drag::Knife { start } => {
                 app.checkpoint_named("Knife");
                 let parts = ops::knife(&mut app.doc, &[start, cur]);
-                app.status = if parts.is_empty() { "Knife: nothing was cut".into() } else { format!("Knife: {} pieces", parts.len()) };
+                app.status = if parts.is_empty() { "Knife: nothing was cut".into() } else { crate::i18n::tf("Knife: {} pieces", &[&(parts.len())]) };
                 app.sel = parts;
             }
             Drag::Eraser { pts } => {
@@ -2168,7 +2162,7 @@ fn interact(app: &mut App, resp: &egui::Response, ctx: &egui::Context) {
                     app.sel = app.doc.page().hit_test(cur, tol).into_iter().collect();
                     if let Some(id) = app.sel.first().copied() {
                         if matches!(app.doc.page().shape(id).map(|s| &s.kind), Some(ShapeKind::Text { .. } | ShapeKind::Group(_))) {
-                            app.status = "Convert text/groups to a path (Object ▸ Convert to path) to edit points".into();
+                            app.status = crate::i18n::t("Convert text/groups to a path (Object ▸ Convert to path) to edit points").into();
                         }
                     }
                 }

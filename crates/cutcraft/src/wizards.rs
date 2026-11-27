@@ -117,7 +117,7 @@ pub fn upload_window(app: &mut App, ctx: &egui::Context) {
     }
     let mut open = true;
     let mut done = false;
-    let shown = app.place.place(&app.prefs, ctx, "upload", egui::Window::new(format!("Upload image - {}", wiz.name)).collapsible(false).resizable(false).open(&mut open)).show(ctx, |ui| {
+    let shown = app.place.place(&app.prefs, ctx, "upload", egui::Window::new(crate::i18n::tf("Upload image - {}", &[&wiz.name])).collapsible(false).resizable(false).open(&mut open)).show(ctx, |ui| {
         ui.horizontal_top(|ui| {
             // preview: the picture (or just its shape) with the cut line in red
             let (w, h) = wiz.size_mm();
@@ -157,11 +157,11 @@ pub fn upload_window(app: &mut App, ctx: &egui::Context) {
 
             ui.vertical(|ui| {
                 ui.set_width(260.0);
-                ui.label(RichText::new("How will you use it?").strong());
+                ui.label(RichText::new(crate::i18n::t("How will you use it?")).strong());
                 for (k, title, sub) in [
-                    (UploadKind::PrintThenCut, "Print Then Cut image", "Print the picture, then cut round it (red line)"),
-                    (UploadKind::Cut, "Cut image", "Just the outer shape, cut from material"),
-                    (UploadKind::Flat, "Flat graphic", "Print the picture; nothing is cut"),
+                    (UploadKind::PrintThenCut, crate::i18n::t("Print Then Cut image"), crate::i18n::t("Print the picture, then cut round it (red line)")),
+                    (UploadKind::Cut, crate::i18n::t("Cut image"), crate::i18n::t("Just the outer shape, cut from material")),
+                    (UploadKind::Flat, crate::i18n::t("Flat graphic"), crate::i18n::t("Print the picture; nothing is cut")),
                 ] {
                     if ui.radio(wiz.kind == k, RichText::new(title).strong()).clicked() {
                         wiz.kind = k;
@@ -169,22 +169,22 @@ pub fn upload_window(app: &mut App, ctx: &egui::Context) {
                     ui.label(RichText::new(sub).small().weak());
                 }
                 ui.separator();
-                if ui.checkbox(&mut wiz.remove_bg, "Remove background").on_hover_text("Clears the colour around the edges (e.g. a white or plain backdrop)").changed() {
+                if ui.checkbox(&mut wiz.remove_bg, crate::i18n::t("Remove background")).on_hover_text(crate::i18n::t("Clears the colour around the edges (e.g. a white or plain backdrop)")).changed() {
                     wiz.dirty = true;
                 }
                 if wiz.remove_bg {
                     ui.horizontal(|ui| {
-                        ui.label("Tolerance");
+                        ui.label(crate::i18n::t("Tolerance"));
                         if ui.add(egui::Slider::new(&mut wiz.tolerance, 0.0..=60.0)).drag_stopped() {
                             wiz.dirty = true;
                         }
                     });
-                    ui.small("Use the image tool's Select & erase or Erase afterwards for finer clean-up.");
+                    ui.small(crate::i18n::t("Use the image tool's Select & erase or Erase afterwards for finer clean-up."));
                 }
                 ui.add_space(8.0);
-                ui.small(format!("{:.0} × {:.0} mm - resize after placing", w, h));
+                ui.small(crate::i18n::tf("{} × {} mm - resize after placing", &[&format!("{:.0}", w), &format!("{:.0}", h)]));
                 ui.add_space(8.0);
-                let add = egui::Button::new(RichText::new("Add to design").strong().color(Color32::WHITE)).fill(ACCENT).min_size(egui::vec2(160.0, 30.0)).corner_radius(egui::CornerRadius::same(15));
+                let add = egui::Button::new(RichText::new(crate::i18n::t("Add to design")).strong().color(Color32::WHITE)).fill(ACCENT).min_size(egui::vec2(160.0, 30.0)).corner_radius(egui::CornerRadius::same(15));
                 if ui.add(add).clicked() {
                     done = true;
                 }
@@ -232,9 +232,9 @@ fn place_upload(app: &mut App, wiz: &UploadWizard) {
     };
     app.status = match (wiz.kind, ids.is_empty()) {
         (_, true) => "Nothing to cut - try removing the background".into(),
-        (UploadKind::PrintThenCut, _) => format!("Added {} - print it with Print & Cut marks, then cut", wiz.name),
-        (UploadKind::Cut, _) => format!("Added the shape of {}", wiz.name),
-        (UploadKind::Flat, _) => format!("Added {} (prints, not cut)", wiz.name),
+        (UploadKind::PrintThenCut, _) => crate::i18n::tf("Added {} - print it with Print & Cut marks, then cut", &[&wiz.name]),
+        (UploadKind::Cut, _) => crate::i18n::tf("Added the shape of {}", &[&wiz.name]),
+        (UploadKind::Flat, _) => crate::i18n::tf("Added {} (prints, not cut)", &[&wiz.name]),
     };
     app.sel = ids;
 }
@@ -302,18 +302,18 @@ pub fn home_screen(app: &mut App, ui: &mut egui::Ui) -> bool {
     egui::CentralPanel::default().show(ui, |ui| {
         ui.add_space(12.0);
         ui.horizontal(|ui| {
-            ui.heading(RichText::new("CutCraft").size(26.0).strong());
+            ui.heading(RichText::new(crate::i18n::t("CutCraft")).size(26.0).strong());
             ui.add_space(20.0);
-            let new = egui::Button::new(RichText::new("+  New design").strong().size(15.0).color(Color32::WHITE)).fill(ACCENT).corner_radius(egui::CornerRadius::same(16)).min_size(egui::vec2(150.0, 32.0));
+            let new = egui::Button::new(RichText::new(crate::i18n::t("+  New design")).strong().size(15.0).color(Color32::WHITE)).fill(ACCENT).corner_radius(egui::CornerRadius::same(16)).min_size(egui::vec2(150.0, 32.0));
             if ui.add(new).clicked() {
                 keep = false;
             }
-            if ui.button(RichText::new("Open…").size(15.0)).clicked() {
+            if ui.button(RichText::new(crate::i18n::t("Open…")).size(15.0)).clicked() {
                 if let Some(p) = rfd::FileDialog::new().add_filter("CutCraft", &[io::NATIVE_EXT]).pick_file() {
                     open = Some(p);
                 }
             }
-            if ui.button(RichText::new("Browse a folder…").size(15.0)).on_hover_text("Show every CutCraft design in a folder").clicked() {
+            if ui.button(RichText::new(crate::i18n::t("Browse a folder…")).size(15.0)).on_hover_text(crate::i18n::t("Show every CutCraft design in a folder")).clicked() {
                 if let Some(dir) = rfd::FileDialog::new().pick_folder() {
                     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir).map(|r| r.flatten().map(|e| e.path()).filter(|p| io::kind_of(p) == io::FileKind::Native).collect()).unwrap_or_default();
                     files.sort();
@@ -324,8 +324,8 @@ pub fn home_screen(app: &mut App, ui: &mut egui::Ui) -> bool {
         });
         ui.add_space(10.0);
         ui.label(RichText::new(match &home.folder {
-            Some(d) => format!("Designs in {}", d.display()),
-            None => "Recent designs".into(),
+            Some(d) => crate::i18n::tf("Designs in {}", &[&(d.display())]),
+            None => crate::i18n::t("Recent designs").into(),
         }).strong());
         ui.add_space(6.0);
         if !home.note.is_empty() {
@@ -333,7 +333,7 @@ pub fn home_screen(app: &mut App, ui: &mut egui::Ui) -> bool {
             ui.add_space(4.0);
         }
         if home.projects.is_empty() {
-            ui.weak("Nothing here yet - start a new design, or open one.");
+            ui.weak(crate::i18n::t("Nothing here yet - start a new design, or open one."));
         }
         let recent = home.folder.is_none();
         let mut forget: Option<PathBuf> = None;
@@ -367,25 +367,25 @@ pub fn home_screen(app: &mut App, ui: &mut egui::Ui) -> bool {
                     if recent && ui.rect_contains_pointer(rect) {
                         let x = egui::Rect::from_center_size(rect.right_top() + egui::vec2(-16.0, 16.0), egui::vec2(22.0, 22.0));
                         let b = ui.put(x, egui::Button::new("✕").small().corner_radius(egui::CornerRadius::same(11)));
-                        if b.on_hover_text("Remove from recent designs (the file stays)").clicked() {
+                        if b.on_hover_text(crate::i18n::t("Remove from recent designs (the file stays)")).clicked() {
                             forget = Some(p.path.clone());
                         }
                     }
-                    let resp = resp.on_hover_text(format!("{}\nRight-click for more", p.path.display()));
+                    let resp = resp.on_hover_text(format!("{}\n{}", p.path.display(), crate::i18n::t("Right-click for more")));
                     if resp.clicked() && forget.is_none() {
                         open = Some(p.path.clone());
                     }
                     resp.context_menu(|ui| {
-                        if ui.button("Open").clicked() {
+                        if ui.button(crate::i18n::t("Open")).clicked() {
                             open = Some(p.path.clone());
                             ui.close();
                         }
-                        if recent && ui.button("Remove from recent designs").on_hover_text("The file stays where it is").clicked() {
+                        if recent && ui.button(crate::i18n::t("Remove from recent designs")).on_hover_text(crate::i18n::t("The file stays where it is")).clicked() {
                             forget = Some(p.path.clone());
                             ui.close();
                         }
                         ui.separator();
-                        if ui.button("Move file to Recycle Bin…").on_hover_text("Deletes the design file - you can get it back from the Recycle Bin (Trash)").clicked() {
+                        if ui.button(crate::i18n::t("Move file to Recycle Bin…")).on_hover_text(crate::i18n::t("Deletes the design file - you can get it back from the Recycle Bin (Trash)")).clicked() {
                             bin = Some(p.path.clone());
                             ui.close();
                         }
@@ -400,15 +400,15 @@ pub fn home_screen(app: &mut App, ui: &mut egui::Ui) -> bool {
         }
         if let Some(p) = bin {
             let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            if crate::app::confirm(&format!("Move \"{name}\" to the Recycle Bin?\n\n{}", p.display())) {
+            if crate::app::confirm(&crate::i18n::tf("Move \"{}\" to the Recycle Bin?\n\n{}", &[&name, &(p.display())])) {
                 match trash::delete(&p) {
                     Ok(()) => {
                         app.prefs.remove_recent(&p.to_string_lossy());
                         let _ = app.prefs.save();
                         home.projects.retain(|q| q.path != p);
-                        home.note = format!("Moved {name} to the Recycle Bin");
+                        home.note = crate::i18n::tf("Moved {} to the Recycle Bin", &[&name]);
                     }
-                    Err(e) => home.note = format!("Couldn't move {name} to the Recycle Bin: {e}"),
+                    Err(e) => home.note = crate::i18n::tf("Couldn't move {} to the Recycle Bin: {}", &[&name, &e]),
                 }
             }
         }
@@ -436,16 +436,16 @@ pub fn tool_change_window(app: &mut App, ctx: &egui::Context) {
     let (tool, slot) = (*tool, *slot);
     let mut go = false;
     let mut stop = false;
-    let shown = app.place.place(&app.prefs, ctx, "tool-change", crate::dialogs::prompt_window(ctx, "Change tool")).show(ctx, |ui| {
+    let shown = app.place.place(&app.prefs, ctx, "tool-change", crate::dialogs::prompt_window(ctx, crate::i18n::t("Change tool"))).show(ctx, |ui| {
         use crate::dialogs::Choice;
         let mut lines = vec![];
         if failed {
-            lines.push("The last part didn't finish.".to_string());
+            lines.push(crate::i18n::t("The last part didn't finish.").to_string());
         }
-        lines.push("Don't unload the mat - the next part cuts in the same place.".to_string());
-        lines.push(format!("{} part{} left.", app.tool_queue.len(), if app.tool_queue.len() == 1 { "" } else { "s" }));
-        let place = if cutcraft_core::grbl::is_maker3(&app.doc.machine) { format!("holder {}", if slot == 1 { "A" } else { "B" }) } else { format!("carriage {slot}") };
-        match crate::dialogs::prompt(ui, &format!("Load the {} in {place}", tool.label()), &lines, &[Choice::main("Continue"), Choice::other("Stop here")]) {
+        lines.push(crate::i18n::t("Don't unload the mat - the next part cuts in the same place.").to_string());
+        lines.push(crate::i18n::tf("{} part(s) left.", &[&(app.tool_queue.len())]));
+        let place = if cutcraft_core::grbl::is_maker3(&app.doc.machine) { crate::i18n::tf("holder {}", &[&(if slot == 1 { "A" } else { "B" })]) } else { crate::i18n::tf("carriage {}", &[&slot]) };
+        match crate::dialogs::prompt(ui, &crate::i18n::tf("Load the {} in {}", &[&crate::i18n::t(tool.label()), &place]), &lines, &[Choice::main(crate::i18n::t("Continue")), Choice::other(crate::i18n::t("Stop here"))]) {
             Some(0) => go = true,
             Some(_) => stop = true,
             None => {}
@@ -454,7 +454,7 @@ pub fn tool_change_window(app: &mut App, ctx: &egui::Context) {
     app.place.moved(&mut app.prefs, "tool-change", &shown);
     if stop {
         app.tool_queue.clear();
-        app.status = "Stopped before the tool change".into();
+        app.status = crate::i18n::t("Stopped before the tool change").into();
     } else if go {
         let (job, _, _, last) = app.tool_queue.remove(0);
         crate::panels::send_part(app, job, false, last);

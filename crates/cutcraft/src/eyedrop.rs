@@ -69,7 +69,7 @@ pub fn tick(app: &mut App, ctx: &egui::Context) {
         }
     } else if sys::esc_down() {
         app.eyedrop.picking = None;
-        app.status = "Colour picking cancelled".into();
+        app.status = crate::i18n::t("Colour picking cancelled").into();
         return;
     } else {
         app.eyedrop.live = sys::colour_under_pointer();
@@ -79,7 +79,7 @@ pub fn tick(app: &mut App, ctx: &egui::Context) {
             p.done = true;
             if let Some(c) = app.eyedrop.live {
                 app.eyedrop.picked = Some((p.target, c));
-                app.status = format!("Picked #{:02x}{:02x}{:02x}", c.r(), c.g(), c.b());
+                app.status = crate::i18n::tf("Picked #{}{}{}", &[&format!("{:02x}", c.r()), &format!("{:02x}", c.g()), &format!("{:02x}", c.b())]);
             }
         }
     }
@@ -97,7 +97,7 @@ pub fn tick(app: &mut App, ctx: &egui::Context) {
             painter.rect_stroke(r, 6.0, ui.visuals().window_stroke, egui::StrokeKind::Inside);
             let sw = egui::Rect::from_min_size(r.min + egui::vec2(6.0, 6.0), egui::vec2(22.0, 22.0));
             painter.rect_filled(sw, 3.0, c);
-            painter.text(sw.right_center() + egui::vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, format!("#{:02x}{:02x}{:02x} - click to pick, Esc cancels", c.r(), c.g(), c.b()), egui::FontId::proportional(12.0), ui.visuals().text_color());
+            painter.text(sw.right_center() + egui::vec2(8.0, 0.0), egui::Align2::LEFT_CENTER, crate::i18n::tf("#{}{}{} - click to pick, Esc cancels", &[&format!("{:02x}", c.r()), &format!("{:02x}", c.g()), &format!("{:02x}", c.b())]), egui::FontId::proportional(12.0), ui.visuals().text_color());
         }
     });
 }

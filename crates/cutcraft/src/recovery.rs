@@ -36,9 +36,9 @@ impl RecoveryInfo {
         match mins {
             0 => "less than a minute ago".into(),
             1 => "1 minute ago".into(),
-            m if m < 120 => format!("{m} minutes ago"),
-            m if m < 48 * 60 => format!("{} hours ago", m / 60),
-            m => format!("{} days ago", m / (24 * 60)),
+            m if m < 120 => crate::i18n::tf("{} minutes ago", &[&m]),
+            m if m < 48 * 60 => crate::i18n::tf("{} hours ago", &[&(m / 60)]),
+            m => crate::i18n::tf("{} days ago", &[&(m / (24 * 60))]),
         }
     }
 }

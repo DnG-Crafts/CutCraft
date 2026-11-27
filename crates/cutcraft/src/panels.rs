@@ -127,6 +127,8 @@ pub struct PanelState {
     pub bar_rot: f64,
     /// Undo depth the History list last showed (to scroll to the current step).
     pub history_seen: usize,
+    /// The fonts for every script are loaded (for the language list).
+    pub fonts_all_scripts: bool,
     /// The panel last shown in each side-panel category.
     pub cat_panel: [Option<Panel>; 8],
     /// What the image tool does.
@@ -234,6 +236,7 @@ impl Default for PanelState {
             bar_rot: 0.0,
             history_seen: usize::MAX,
             cat_panel: [None; 8],
+            fonts_all_scripts: false,
             image_mode: ImageMode::Erase,
             select_tolerance: 20.0,
             select_everywhere: false,
@@ -403,8 +406,8 @@ pub fn show(app: &mut App, ui: &mut Ui) -> Option<Action> {
 
 /// Every undo step by name; clicking one undoes or redoes to just after it.
 fn history_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
-    ui.heading("History");
-    ui.label(RichText::new("Click a step to go back to it. Greyed steps can be redone until you make a new edit.").small().weak());
+    ui.heading(crate::i18n::t("History"));
+    ui.label(RichText::new(crate::i18n::t("Click a step to go back to it. Greyed steps can be redone until you make a new edit.")).small().weak());
     ui.add_space(4.0);
     let cur = app.undo.len();
     let mut entries: Vec<(usize, String)> = vec![(0, if cur >= 200 { "Oldest kept state".into() } else { "Start".into() })];
@@ -434,14 +437,14 @@ fn history_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
 
 fn page_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
-    ui.heading("Page setup");
+    ui.heading(crate::i18n::t("Page setup"));
     machine_line(app, ui);
     ui.separator();
 
     let mut preset = app.ps.page_preset;
-    egui::ComboBox::from_label("Media size").selected_text(PAGE_PRESETS[preset].0).show_ui(ui, |ui| {
+    egui::ComboBox::from_label(crate::i18n::t("Media size")).selected_text(crate::i18n::t(PAGE_PRESETS[preset].0)).show_ui(ui, |ui| {
         for (i, p) in PAGE_PRESETS.iter().enumerate() {
-            ui.selectable_value(&mut preset, i, p.0);
+            ui.selectable_value(&mut preset, i, crate::i18n::t(p.0));
         }
     });
     if preset != app.ps.page_preset {
@@ -459,10 +462,10 @@ fn page_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let mut h = app.doc.page().height;
     let mut changed = false;
     egui::Grid::new("pg").num_columns(2).show(ui, |ui| {
-        ui.label("Width");
+        ui.label(crate::i18n::t("Width"));
         changed |= len_field(ui, &mut w, units).changed();
         ui.end_row();
-        ui.label("Height");
+        ui.label(crate::i18n::t("Height"));
         changed |= len_field(ui, &mut h, units).changed();
         ui.end_row();
     });
@@ -474,20 +477,20 @@ fn page_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         app.rev += 1;
     }
     ui.horizontal(|ui| {
-        if ui.button("↻ Swap orientation").clicked() {
+        if ui.button(crate::i18n::t("↻ Swap orientation")).clicked() {
             app.checkpoint();
             let p = app.doc.page_mut();
             std::mem::swap(&mut p.width, &mut p.height);
             app.view.fit_requested = true;
         }
-        if ui.button("Fit page in view").clicked() {
+        if ui.button(crate::i18n::t("Fit page in view")).clicked() {
             app.view.fit_requested = true;
         }
     });
     let mut mat = app.doc.page().mat;
-    egui::ComboBox::from_label("Cutting mat").selected_text(mat.label()).show_ui(ui, |ui| {
+    egui::ComboBox::from_label(crate::i18n::t("Cutting mat")).selected_text(crate::i18n::t(mat.label())).show_ui(ui, |ui| {
         for mk in MatKind::ALL {
-            ui.selectable_value(&mut mat, mk, mk.label());
+            ui.selectable_value(&mut mat, mk, crate::i18n::t(mk.label()));
         }
     });
     if mat != app.doc.page().mat {
@@ -496,15 +499,15 @@ fn page_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         // media can't be bigger than the mat it sits on
         if fit_media_to_mat(app.doc.page_mut()) {
             app.ps.page_preset = 0;
-            app.status = "Media trimmed to fit the mat".into();
+            app.status = crate::i18n::t("Media trimmed to fit the mat").into();
         }
         app.view.fit_requested = true;
     }
     let p = app.doc.page();
     if let Some((mw, mh)) = p.mat.size_mm() {
         if p.width > mw + 0.01 || p.height > mh + 0.01 {
-            ui.colored_label(ui.visuals().warn_fg_color, format!("The media is larger than the {} - it won't fit.", p.mat.label()));
-            if ui.button("Fit media to mat").clicked() {
+            ui.colored_label(ui.visuals().warn_fg_color, crate::i18n::tf("The media is larger than the {} - it won't fit.", &[&(p.mat.label())]));
+            if ui.button(crate::i18n::t("Fit media to mat")).clicked() {
                 app.checkpoint();
                 fit_media_to_mat(app.doc.page_mut());
                 app.ps.page_preset = 0;
@@ -516,31 +519,31 @@ fn page_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let c = app.doc.page().media_color;
     let mut col = [c.0, c.1, c.2];
     ui.horizontal(|ui| {
-        ui.label("Media colour");
+        ui.label(crate::i18n::t("Media colour"));
         if ui.color_edit_button_srgb(&mut col).changed() {
             app.doc.page_mut().media_color = Rgba(col[0], col[1], col[2], 255);
         }
     });
     ui.horizontal(|ui| {
-        ui.label("Cut border");
+        ui.label(crate::i18n::t("Cut border"));
         let mut b = app.doc.page().cut_border;
         if len_field(ui, &mut b, units).changed() {
             app.doc.page_mut().cut_border = b.max(0.0);
         }
     });
     ui.separator();
-    ui.heading("Grid");
+    ui.heading(crate::i18n::t("Grid"));
     let g = &mut app.doc.pages[app.doc.active].grid;
-    ui.checkbox(&mut g.visible, "Show grid");
-    ui.checkbox(&mut g.snap, "Snap to grid");
+    ui.checkbox(&mut g.visible, crate::i18n::t("Show grid"));
+    ui.checkbox(&mut g.snap, crate::i18n::t("Snap to grid"));
     ui.horizontal(|ui| {
-        ui.label("Spacing");
+        ui.label(crate::i18n::t("Spacing"));
         len_field(ui, &mut g.spacing, units);
-        ui.label("Divisions");
+        ui.label(crate::i18n::t("Divisions"));
         ui.add(DragValue::new(&mut g.subdivisions).range(1..=20));
     });
     ui.separator();
-    ui.heading("Pages");
+    ui.heading(crate::i18n::t("Pages"));
     let mut act = None;
     let n = app.doc.pages.len();
     for i in 0..n {
@@ -554,10 +557,10 @@ fn page_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         });
     }
     ui.horizontal(|ui| {
-        if ui.button("Add page").clicked() {
+        if ui.button(crate::i18n::t("Add page")).clicked() {
             act = Some(Action::AddPage);
         }
-        if ui.button("Delete page").clicked() {
+        if ui.button(crate::i18n::t("Delete page")).clicked() {
             act = Some(Action::DeletePage);
         }
     });
@@ -569,28 +572,28 @@ fn page_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
 /// Settings for the drawing tools: shape tools, the corner tool and erasers.
 fn drawtools_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
-    ui.heading("Drawing tools");
-    ui.label("Settings the tools on the left use as you draw.");
+    ui.heading(crate::i18n::t("Drawing tools"));
+    ui.label(crate::i18n::t("Settings the tools on the left use as you draw."));
     egui::Grid::new("dt").num_columns(2).show(ui, |ui| {
-        ui.label("Corner radius").on_hover_text("Used by the rounded-rectangle tool and the Round-corner tool");
+        ui.label(crate::i18n::t("Corner radius")).on_hover_text(crate::i18n::t("Used by the rounded-rectangle tool and the Round-corner tool"));
         len_field(ui, &mut app.ps.corner_radius, units);
         ui.end_row();
-        ui.label("Corner tool");
+        ui.label(crate::i18n::t("Corner tool"));
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut app.ps.corner_chamfer, false, "Round");
-            ui.selectable_value(&mut app.ps.corner_chamfer, true, "Chamfer");
+            ui.selectable_value(&mut app.ps.corner_chamfer, false, crate::i18n::t("Round"));
+            ui.selectable_value(&mut app.ps.corner_chamfer, true, crate::i18n::t("Chamfer"));
         });
         ui.end_row();
-        ui.label("Polygon sides");
+        ui.label(crate::i18n::t("Polygon sides"));
         ui.add(DragValue::new(&mut app.ps.polygon_sides).range(3..=64));
         ui.end_row();
-        ui.label("Star points");
+        ui.label(crate::i18n::t("Star points"));
         ui.add(DragValue::new(&mut app.ps.star_points).range(3..=64));
         ui.end_row();
-        ui.label("Star inner ratio");
+        ui.label(crate::i18n::t("Star inner ratio"));
         ui.add(egui::Slider::new(&mut app.ps.star_inner, 0.1..=0.95));
         ui.end_row();
-        ui.label("Eraser radius").on_hover_text("Brush size for the path eraser and the image eraser");
+        ui.label(crate::i18n::t("Eraser radius")).on_hover_text(crate::i18n::t("Brush size for the path eraser and the image eraser"));
         len_field(ui, &mut app.ps.eraser_radius, units);
         ui.end_row();
     });
@@ -603,11 +606,11 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
     let sel = app.editable_sel();
     if sel.is_empty() {
-        ui.label("Select one or more shapes.");
+        ui.label(crate::i18n::t("Select one or more shapes."));
         return None;
     }
     let bb = ops::selection_bbox(&app.doc, &sel)?;
-    ui.heading("Position & size");
+    ui.heading(crate::i18n::t("Position & size"));
     let mut v = [bb.x0, bb.y0, bb.width(), bb.height()];
     let mut changed = [false; 4];
     egui::Grid::new("tf").num_columns(4).show(ui, |ui| {
@@ -622,7 +625,7 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         changed[3] = len_field(ui, &mut v[3], units).changed();
         ui.end_row();
     });
-    ui.checkbox(&mut app.ps.keep_aspect, "Lock aspect ratio");
+    ui.checkbox(&mut app.ps.keep_aspect, crate::i18n::t("Lock aspect ratio"));
     if changed[0] || changed[1] {
         let (x, y) = (v[0], v[1]);
         app.edit(|d, s| {
@@ -639,7 +642,7 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         });
     }
     ui.separator();
-    ui.heading("Rotate");
+    ui.heading(crate::i18n::t("Rotate"));
     let mut act = None;
     ui.horizontal(|ui| {
         for d in [-90.0, -45.0, 45.0, 90.0, 180.0] {
@@ -650,10 +653,10 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     });
     ui.horizontal(|ui| {
         ui.add(DragValue::new(&mut app.ps.rot).suffix("°").speed(1.0));
-        if ui.button("Rotate").clicked() {
+        if ui.button(crate::i18n::t("Rotate")).clicked() {
             act = Some(Action::Rotate(app.ps.rot));
         }
-        if ui.button("Each").on_hover_text("Rotate every shape about its own centre").clicked() {
+        if ui.button(crate::i18n::t("Each")).on_hover_text(crate::i18n::t("Rotate every shape about its own centre")).clicked() {
             let r = app.ps.rot;
             app.edit(|d, s| {
                 ops::rotate_each(d, s, r);
@@ -662,7 +665,7 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     });
     ui.separator();
-    ui.heading("Scale");
+    ui.heading(crate::i18n::t("Scale"));
     ui.horizontal(|ui| {
         for p in [50.0, 75.0, 150.0, 200.0] {
             if ui.button(format!("{p}%")).clicked() {
@@ -675,7 +678,7 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     });
     ui.horizontal(|ui| {
         ui.add(DragValue::new(&mut app.ps.scale_pct).suffix(" %").range(1.0..=10000.0));
-        if ui.button("Scale").clicked() {
+        if ui.button(crate::i18n::t("Scale")).clicked() {
             let k = app.ps.scale_pct / 100.0;
             app.edit(|d, s| {
                 ops::scale(d, s, k, k);
@@ -684,13 +687,13 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     });
     ui.separator();
-    ui.heading("Shear");
+    ui.heading(crate::i18n::t("Shear"));
     ui.horizontal(|ui| {
         ui.label("H");
         ui.add(DragValue::new(&mut app.ps.shear[0]).suffix("°").range(-80.0..=80.0));
         ui.label("V");
         ui.add(DragValue::new(&mut app.ps.shear[1]).suffix("°").range(-80.0..=80.0));
-        if ui.button("Apply").clicked() {
+        if ui.button(crate::i18n::t("Apply")).clicked() {
             let [x, y] = app.ps.shear;
             app.edit(|d, s| {
                 ops::shear(d, s, x, y);
@@ -699,24 +702,24 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     });
     ui.separator();
-    ui.heading("Flip, align & arrange");
+    ui.heading(crate::i18n::t("Flip, align & arrange"));
     ui.horizontal_wrapped(|ui| {
-        if ui.button("⇆ Flip H").clicked() {
+        if ui.button(crate::i18n::t("⇆ Flip H")).clicked() {
             act = Some(Action::FlipH);
         }
-        if ui.button("⇅ Flip V").clicked() {
+        if ui.button(crate::i18n::t("⇅ Flip V")).clicked() {
             act = Some(Action::FlipV);
         }
     });
     ui.horizontal_wrapped(|ui| {
         for (l, m) in [
-            ("Left", AlignMode::Left),
-            ("Centre", AlignMode::CenterH),
-            ("Right", AlignMode::Right),
-            ("Top", AlignMode::Top),
-            ("Middle", AlignMode::Middle),
-            ("Bottom", AlignMode::Bottom),
-            ("Centre both", AlignMode::Center),
+            (crate::i18n::t("Left"), AlignMode::Left),
+            (crate::i18n::t("Centre"), AlignMode::CenterH),
+            (crate::i18n::t("Right"), AlignMode::Right),
+            (crate::i18n::t("Top"), AlignMode::Top),
+            (crate::i18n::t("Middle"), AlignMode::Middle),
+            (crate::i18n::t("Bottom"), AlignMode::Bottom),
+            (crate::i18n::t("Centre both"), AlignMode::Center),
         ] {
             if ui.button(l).clicked() {
                 act = Some(Action::Align(m));
@@ -724,22 +727,22 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     });
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Distribute H").clicked() {
+        if ui.button(crate::i18n::t("Distribute H")).clicked() {
             act = Some(Action::DistributeH);
         }
-        if ui.button("Distribute V").clicked() {
+        if ui.button(crate::i18n::t("Distribute V")).clicked() {
             act = Some(Action::DistributeV);
         }
     });
     if sel.len() == 1 {
-        ui.small("With one shape selected, alignment is relative to the page.");
+        ui.small(crate::i18n::t("With one shape selected, alignment is relative to the page."));
     }
     ui.horizontal_wrapped(|ui| {
         for (l, a) in [
-            ("To front", ops::Arrange::Front),
-            ("Forward", ops::Arrange::Forward),
-            ("Backward", ops::Arrange::Backward),
-            ("To back", ops::Arrange::Back),
+            (crate::i18n::t("To front"), ops::Arrange::Front),
+            (crate::i18n::t("Forward"), ops::Arrange::Forward),
+            (crate::i18n::t("Backward"), ops::Arrange::Backward),
+            (crate::i18n::t("To back"), ops::Arrange::Back),
         ] {
             if ui.button(l).clicked() {
                 act = Some(Action::Arrange(a));
@@ -747,10 +750,10 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     });
     ui.horizontal(|ui| {
-        if ui.button("Group").clicked() {
+        if ui.button(crate::i18n::t("Group")).clicked() {
             act = Some(Action::Group);
         }
-        if ui.button("Ungroup").clicked() {
+        if ui.button(crate::i18n::t("Ungroup")).clicked() {
             act = Some(Action::Ungroup);
         }
     });
@@ -762,31 +765,31 @@ fn transform_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
 fn replicate_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
     if app.editable_sel().is_empty() {
-        ui.label("Select shapes to replicate.");
+        ui.label(crate::i18n::t("Select shapes to replicate."));
         return None;
     }
-    ui.heading("Replicate");
+    ui.heading(crate::i18n::t("Replicate"));
     ui.horizontal(|ui| {
-        ui.label("Spacing");
+        ui.label(crate::i18n::t("Spacing"));
         len_field(ui, &mut app.ps.rep_gap, units);
     });
     let gap = app.ps.rep_gap;
     let buttons: [(&str, Replicate); 15] = [
-        ("Duplicate left", Replicate::Left),
-        ("Duplicate right", Replicate::Right),
-        ("Duplicate above", Replicate::Above),
-        ("Duplicate below", Replicate::Below),
-        ("Row of 3", Replicate::Row(3)),
-        ("Row of 4", Replicate::Row(4)),
-        ("Column of 3", Replicate::Column(3)),
-        ("Column of 4", Replicate::Column(4)),
-        ("Rotate 2", Replicate::Rotate(2)),
-        ("Rotate 4", Replicate::Rotate(4)),
-        ("Rotate 6", Replicate::Rotate(6)),
-        ("Mirror left", Replicate::MirrorLeft),
-        ("Mirror right", Replicate::MirrorRight),
-        ("Mirror above/below", Replicate::MirrorBelow),
-        ("Fill page", Replicate::FillPage),
+        (crate::i18n::t("Duplicate left"), Replicate::Left),
+        (crate::i18n::t("Duplicate right"), Replicate::Right),
+        (crate::i18n::t("Duplicate above"), Replicate::Above),
+        (crate::i18n::t("Duplicate below"), Replicate::Below),
+        (crate::i18n::t("Row of 3"), Replicate::Row(3)),
+        (crate::i18n::t("Row of 4"), Replicate::Row(4)),
+        (crate::i18n::t("Column of 3"), Replicate::Column(3)),
+        (crate::i18n::t("Column of 4"), Replicate::Column(4)),
+        (crate::i18n::t("Rotate 2"), Replicate::Rotate(2)),
+        (crate::i18n::t("Rotate 4"), Replicate::Rotate(4)),
+        (crate::i18n::t("Rotate 6"), Replicate::Rotate(6)),
+        (crate::i18n::t("Mirror left"), Replicate::MirrorLeft),
+        (crate::i18n::t("Mirror right"), Replicate::MirrorRight),
+        (crate::i18n::t("Mirror above/below"), Replicate::MirrorBelow),
+        (crate::i18n::t("Fill page"), Replicate::FillPage),
     ];
     egui::Grid::new("rep").num_columns(2).show(ui, |ui| {
         for (i, (l, r)) in buttons.iter().enumerate() {
@@ -800,61 +803,61 @@ fn replicate_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     });
     ui.separator();
-    ui.heading("Advanced");
+    ui.heading(crate::i18n::t("Advanced"));
     egui::Grid::new("repadv").num_columns(2).show(ui, |ui| {
-        ui.label("Copies");
+        ui.label(crate::i18n::t("Copies"));
         ui.add(DragValue::new(&mut app.ps.rep_n).range(1..=500));
         ui.end_row();
-        ui.label("Offset X");
+        ui.label(crate::i18n::t("Offset X"));
         len_field(ui, &mut app.ps.rep_dx, units);
         ui.end_row();
-        ui.label("Offset Y");
+        ui.label(crate::i18n::t("Offset Y"));
         len_field(ui, &mut app.ps.rep_dy, units);
         ui.end_row();
-        ui.label("Rotate each");
+        ui.label(crate::i18n::t("Rotate each"));
         ui.add(DragValue::new(&mut app.ps.rep_rot).suffix("°"));
         ui.end_row();
     });
-    if ui.button("Apply").clicked() {
+    if ui.button(crate::i18n::t("Apply")).clicked() {
         let (n, dx, dy, r) = (app.ps.rep_n, app.ps.rep_dx, app.ps.rep_dy, app.ps.rep_rot);
         app.edit(|d, s| Some(ops::replicate_advanced(d, s, n, dx, dy, r)));
     }
 
     ui.separator();
-    ui.heading("Blend");
-    ui.small("Steps between two shapes: the outline morphs from one to the other, with the colours and line width in between - graduated layers for paper and shadow-box art.");
+    ui.heading(crate::i18n::t("Blend"));
+    ui.small(crate::i18n::t("Steps between two shapes: the outline morphs from one to the other, with the colours and line width in between - graduated layers for paper and shadow-box art."));
     ui.horizontal(|ui| {
-        ui.label("Steps");
+        ui.label(crate::i18n::t("Steps"));
         ui.add(DragValue::new(&mut app.ps.x.blend_steps).range(1..=200));
         let two = app.editable_sel().len() == 2;
-        if ui.add_enabled(two, egui::Button::new("Blend")).on_disabled_hover_text("Select exactly two shapes").clicked() {
+        if ui.add_enabled(two, egui::Button::new(crate::i18n::t("Blend"))).on_disabled_hover_text(crate::i18n::t("Select exactly two shapes")).clicked() {
             let n = app.ps.x.blend_steps;
             app.edit(|d, s| Some(cutcraft_core::blend::blend(d, s, n)));
         }
     });
 
     ui.separator();
-    ui.heading("Fill sheet / batch");
-    ui.small("Nests as many copies as fit on the page.");
-    ui.checkbox(&mut app.ps.x.batch_rotate, "Allow rotation");
+    ui.heading(crate::i18n::t("Fill sheet / batch"));
+    ui.small(crate::i18n::t("Nests as many copies as fit on the page."));
+    ui.checkbox(&mut app.ps.x.batch_rotate, crate::i18n::t("Allow rotation"));
     let (gap, rot) = (app.ps.rep_gap, app.ps.x.batch_rotate);
     ui.horizontal(|ui| {
-        if ui.button("Calculate per sheet").clicked() {
+        if ui.button(crate::i18n::t("Calculate per sheet")).clicked() {
             app.ps.x.batch_per = cutcraft_core::effects::copies_per_sheet(&app.doc, &app.editable_sel(), gap, rot, 5.0);
         }
         if app.ps.x.batch_per > 0 {
-            ui.label(format!("{} fit per sheet", app.ps.x.batch_per));
+            ui.label(crate::i18n::tf("{} fit per sheet", &[&app.ps.x.batch_per]));
         }
     });
     if app.ps.x.batch_per > 0 {
         ui.horizontal(|ui| {
-            ui.label("Target quantity");
+            ui.label(crate::i18n::t("Target quantity"));
             ui.add(DragValue::new(&mut app.ps.rep_n).range(1..=1_000_000));
         });
         let sheets = app.ps.rep_n.div_ceil(app.ps.x.batch_per);
-        ui.label(format!("→ {} sheet(s) for {} pieces", sheets, app.ps.rep_n));
+        ui.label(crate::i18n::tf("→ {} sheet(s) for {} pieces", &[&sheets, &app.ps.rep_n]));
     }
-    if ui.button("Fill sheet with copies").clicked() {
+    if ui.button(crate::i18n::t("Fill sheet with copies")).clicked() {
         app.edit(move |d, s| {
             let ids = cutcraft_core::effects::fill_sheet(d, s, gap, rot, 5.0);
             if ids.is_empty() { None } else { Some(ids) }
@@ -868,21 +871,21 @@ fn replicate_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
 fn modify_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
     let mut act = None;
-    ui.heading("Modify");
+    ui.heading(crate::i18n::t("Modify"));
     egui::Grid::new("mod").num_columns(2).show(ui, |ui| {
         for (i, (l, a, tip)) in [
-            ("Weld", Action::Weld, "Join overlapping shapes into one"),
-            ("Subtract", Action::Subtract, "Bottom shape minus the shapes above"),
-            ("Subtract all", Action::SubtractAll, "The shapes on top cut through every shape below them and are removed"),
-            ("Intersect", Action::Intersect, "Keep only the overlap"),
-            ("Exclude", Action::Exclude, "Remove only where the shapes overlap; each keeps its colour"),
-            ("Unite", Action::Unite, "Cut as one welded outline but keep the parts (ungroup to separate them)"),
-            ("Flatten", Action::Flatten, "Make one printed picture with a single outer cut line (Print Then Cut)"),
-            ("Unflatten", Action::Unflatten, "Bring a flattened design's shapes back"),
-            ("Divide (slice)", Action::Divide, "Split into every overlapping region, like a cookie cutter"),
-            ("Make compound", Action::MakeCompound, "Combine into one path (holes stay holes)"),
-            ("Release compound", Action::ReleaseCompound, "Split a path into its sub-paths"),
-            ("Convert to path", Action::ConvertToPath, "Turn text or groups into editable paths"),
+            (crate::i18n::t("Weld"), Action::Weld, crate::i18n::t("Join overlapping shapes into one")),
+            (crate::i18n::t("Subtract"), Action::Subtract, crate::i18n::t("Bottom shape minus the shapes above")),
+            (crate::i18n::t("Subtract all"), Action::SubtractAll, crate::i18n::t("The shapes on top cut through every shape below them and are removed")),
+            (crate::i18n::t("Intersect"), Action::Intersect, crate::i18n::t("Keep only the overlap")),
+            (crate::i18n::t("Exclude"), Action::Exclude, crate::i18n::t("Remove only where the shapes overlap; each keeps its colour")),
+            (crate::i18n::t("Unite"), Action::Unite, crate::i18n::t("Cut as one welded outline but keep the parts (ungroup to separate them)")),
+            (crate::i18n::t("Flatten"), Action::Flatten, crate::i18n::t("Make one printed picture with a single outer cut line (Print Then Cut)")),
+            (crate::i18n::t("Unflatten"), Action::Unflatten, crate::i18n::t("Bring a flattened design's shapes back")),
+            (crate::i18n::t("Divide (slice)"), Action::Divide, crate::i18n::t("Split into every overlapping region, like a cookie cutter")),
+            (crate::i18n::t("Make compound"), Action::MakeCompound, crate::i18n::t("Combine into one path (holes stay holes)")),
+            (crate::i18n::t("Release compound"), Action::ReleaseCompound, crate::i18n::t("Split a path into its sub-paths")),
+            (crate::i18n::t("Convert to path"), Action::ConvertToPath, crate::i18n::t("Turn text or groups into editable paths")),
         ]
         .into_iter()
         .enumerate()
@@ -896,38 +899,38 @@ fn modify_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     });
     ui.separator();
-    ui.heading("Offset");
+    ui.heading(crate::i18n::t("Offset"));
     egui::Grid::new("off").num_columns(2).show(ui, |ui| {
-        ui.label("Distance");
+        ui.label(crate::i18n::t("Distance"));
         len_field(ui, &mut app.ps.offset_dist, units);
         ui.end_row();
-        ui.label("Corners");
+        ui.label(crate::i18n::t("Corners"));
         ui.horizontal(|ui| {
-            ui.radio_value(&mut app.ps.offset_corner, CornerStyle::Round, "Round");
-            ui.radio_value(&mut app.ps.offset_corner, CornerStyle::Sharp, "Sharp");
+            ui.radio_value(&mut app.ps.offset_corner, CornerStyle::Round, crate::i18n::t("Round"));
+            ui.radio_value(&mut app.ps.offset_corner, CornerStyle::Sharp, crate::i18n::t("Sharp"));
         });
         ui.end_row();
     });
-    ui.checkbox(&mut app.ps.offset_internal, "Internal offset");
-    ui.checkbox(&mut app.ps.offset_keep, "Keep original");
-    if ui.button("Apply offset").clicked() {
+    ui.checkbox(&mut app.ps.offset_internal, crate::i18n::t("Internal offset"));
+    ui.checkbox(&mut app.ps.offset_keep, crate::i18n::t("Keep original"));
+    if ui.button(crate::i18n::t("Apply offset")).clicked() {
         let d = if app.ps.offset_internal { -app.ps.offset_dist } else { app.ps.offset_dist };
         let (c, k) = (app.ps.offset_corner, app.ps.offset_keep);
         let s = app.editable_sel();
         if s.is_empty() {
-            app.status = "Select shapes to offset".into();
+            app.status = crate::i18n::t("Select shapes to offset").into();
         } else {
             app.edit(|doc, _| Some(ops::offset(doc, &s, d, c, k)));
         }
     }
     ui.separator();
-    ui.heading("Simplify / smooth");
+    ui.heading(crate::i18n::t("Simplify / smooth"));
     ui.horizontal(|ui| {
-        ui.label("Tolerance");
+        ui.label(crate::i18n::t("Tolerance"));
         len_field(ui, &mut app.ps.simplify_tol, units);
-        ui.checkbox(&mut app.ps.simplify_smooth, "Smooth");
+        ui.checkbox(&mut app.ps.simplify_smooth, crate::i18n::t("Smooth"));
     });
-    if ui.button("Simplify").clicked() {
+    if ui.button(crate::i18n::t("Simplify")).clicked() {
         let (t, s) = (app.ps.simplify_tol, app.ps.simplify_smooth);
         app.edit(|d, sel| {
             ops::simplify(d, sel, t, s);
@@ -935,13 +938,13 @@ fn modify_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         });
     }
     ui.separator();
-    ui.heading("Point editing");
-    ui.label("Use the ◇ tool: drag points and handles, double-click a line to add a point, Delete removes the selected point.");
+    ui.heading(crate::i18n::t("Point editing"));
+    ui.label(crate::i18n::t("Use the ◇ tool: drag points and handles, double-click a line to add a point, Delete removes the selected point."));
     ui.horizontal(|ui| {
-        if ui.button("Line ⇄ curve").on_hover_text("Toggle the segment ending at the selected point").clicked() {
+        if ui.button(crate::i18n::t("Line ⇄ curve")).on_hover_text(crate::i18n::t("Toggle the segment ending at the selected point")).clicked() {
             crate::canvas::toggle_segment(app);
         }
-        if ui.button("Delete point").clicked() {
+        if ui.button(crate::i18n::t("Delete point")).clicked() {
             crate::canvas::delete_node(app);
         }
     });
@@ -962,14 +965,14 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         None => app.ps.text.clone(),
     };
     let before = data.clone();
-    ui.heading(if text_id.is_some() { "Text (selected)" } else { "Text defaults - click the canvas with the T tool" });
+    ui.heading(if text_id.is_some() { crate::i18n::t("Text (selected)") } else { crate::i18n::t("Text defaults - click the canvas with the T tool") });
     let te = ui.add(egui::TextEdit::multiline(&mut data.text).desired_rows(3).desired_width(f32::INFINITY));
     if app.ps.focus_text {
         te.request_focus();
         app.ps.focus_text = false;
     }
     ui.horizontal(|ui| {
-        ui.label("Font");
+        ui.label(crate::i18n::t("Font"));
         ui.add(egui::TextEdit::singleline(&mut app.ps.font_filter).hint_text("search fonts").desired_width(120.0));
     });
     let filter = app.ps.font_filter.to_lowercase();
@@ -984,40 +987,40 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     });
     egui::Grid::new("txt").num_columns(2).show(ui, |ui| {
-        ui.label("Size");
+        ui.label(crate::i18n::t("Size"));
         len_field(ui, &mut data.size, units);
         ui.end_row();
-        ui.label("Style");
+        ui.label(crate::i18n::t("Style"));
         ui.horizontal(|ui| {
             ui.toggle_value(&mut data.bold, RichText::new("B").strong());
             ui.toggle_value(&mut data.italic, RichText::new("I").italics());
-            ui.toggle_value(&mut data.vertical, "Vertical");
+            ui.toggle_value(&mut data.vertical, crate::i18n::t("Vertical"));
             if data.family != cutcraft_core::singleline::FAMILY {
-                ui.toggle_value(&mut data.weld, "Weld")
-                    .on_hover_text("Fuse overlapping letters into one outline - use with script fonts so the blade doesn't cut each letter where they touch");
+                ui.toggle_value(&mut data.weld, crate::i18n::t("Weld"))
+                    .on_hover_text(crate::i18n::t("Fuse overlapping letters into one outline - use with script fonts so the blade doesn't cut each letter where they touch"));
             }
         });
         ui.end_row();
         if data.family == cutcraft_core::singleline::FAMILY {
             ui.label("");
-            ui.small("Single-line font: letters are pen strokes - give it a Sketch/pen action in Send.");
+            ui.small(crate::i18n::t("Single-line font: letters are pen strokes - give it a Sketch/pen action in Send."));
             ui.end_row();
         }
-        ui.label("Align");
+        ui.label(crate::i18n::t("Align"));
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut data.align, Align::Left, "Left");
-            ui.selectable_value(&mut data.align, Align::Center, "Centre");
-            ui.selectable_value(&mut data.align, Align::Right, "Right");
+            ui.selectable_value(&mut data.align, Align::Left, crate::i18n::t("Left"));
+            ui.selectable_value(&mut data.align, Align::Center, crate::i18n::t("Centre"));
+            ui.selectable_value(&mut data.align, Align::Right, crate::i18n::t("Right"));
         });
         ui.end_row();
-        ui.label("Char spacing");
+        ui.label(crate::i18n::t("Char spacing"));
         ui.add(egui::Slider::new(&mut data.char_spacing, -50.0..=200.0).suffix(" %"));
         ui.end_row();
-        ui.label("Line spacing");
+        ui.label(crate::i18n::t("Line spacing"));
         ui.add(egui::Slider::new(&mut data.line_spacing, 0.5..=3.0));
         ui.end_row();
         if text_id.is_some() && data.text.chars().count() > 1 {
-            ui.label("Kerning");
+            ui.label(crate::i18n::t("Kerning"));
             ui.vertical(|ui| {
                 // pick a letter; the space after it is adjusted
                 let chars: Vec<char> = data.text.chars().collect();
@@ -1030,7 +1033,7 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                         }
                         let on = i == app.ps.kern_letter;
                         let label = format!("{}{}", c, chars[i + 1]);
-                        if ui.selectable_label(on, label).on_hover_text("Adjust the space between these two letters").clicked() {
+                        if ui.selectable_label(on, label).on_hover_text(crate::i18n::t("Adjust the space between these two letters")).clicked() {
                             app.ps.kern_letter = i;
                         }
                     }
@@ -1041,7 +1044,7 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                     if ui.add(egui::Slider::new(&mut k, -10.0..=10.0).suffix(" mm").step_by(0.05)).changed() {
                         data.set_kern(i, k);
                     }
-                    if !data.kern.is_empty() && ui.small_button("Reset all").clicked() {
+                    if !data.kern.is_empty() && ui.small_button(crate::i18n::t("Reset all")).clicked() {
                         data.kern.clear();
                     }
                 });
@@ -1049,14 +1052,14 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             ui.end_row();
         }
         if data.on_path.is_none() && !data.vertical {
-            ui.label("Curve");
+            ui.label(crate::i18n::t("Curve"));
             ui.add(egui::Slider::new(&mut data.curve, -360.0..=360.0).suffix("°").step_by(1.0))
-                .on_hover_text("Bend the text round a circle: positive arches it up (badges), negative curves it down (smiles), 0 is straight");
+                .on_hover_text(crate::i18n::t("Bend the text round a circle: positive arches it up (badges), negative curves it down (smiles), 0 is straight"));
             ui.end_row();
         }
     });
     // glyph picker: every character the font has (swashes, symbols, accents)
-    egui::CollapsingHeader::new("Glyphs").id_salt("glyphs").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Glyphs")).id_salt("glyphs").show(ui, |ui| {
         let key = format!("{}|{}|{}", data.family, data.bold, data.italic);
         if app.ps.glyphs.as_ref().is_none_or(|(k, _)| *k != key) {
             let chars = app.fonts.glyph_chars(&data.family, data.bold, data.italic);
@@ -1071,7 +1074,7 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             app.ps.glyphs = Some((key, list));
         }
         let Some((_, list)) = &app.ps.glyphs else { return };
-        ui.small(format!("{} glyphs - click one to add it to the text", list.len()));
+        ui.small(crate::i18n::tf("{} glyphs - click one to add it to the text", &[&(list.len())]));
         const CELL: f32 = 34.0;
         let cols = ((ui.available_width() / (CELL + 2.0)) as usize).max(1);
         let rows = list.len().div_ceil(cols);
@@ -1120,22 +1123,22 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let mut act = None;
     if text_id.is_some() {
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Ungroup to letters").on_hover_text("Each letter becomes its own text you can move, rotate or resize").clicked() {
+            if ui.button(crate::i18n::t("Ungroup to letters")).on_hover_text(crate::i18n::t("Each letter becomes its own text you can move, rotate or resize")).clicked() {
                 act = Some(Action::UngroupLetters);
             }
-            if ui.button("Ungroup to lines").on_hover_text("Each line becomes its own text").clicked() {
+            if ui.button(crate::i18n::t("Ungroup to lines")).on_hover_text(crate::i18n::t("Each line becomes its own text")).clicked() {
                 act = Some(Action::UngroupLines);
             }
         });
     }
     if let Some(id) = text_id {
         ui.separator();
-        ui.heading("Text on path");
+        ui.heading(crate::i18n::t("Text on path"));
         let path_id = app.sel.iter().copied().find(|x| matches!(app.doc.page().shape(*x).map(|s| &s.kind), Some(ShapeKind::Path(_))));
         if data.on_path.is_some() {
             let mut off = data.path_offset;
             ui.horizontal(|ui| {
-                ui.label("Start offset");
+                ui.label(crate::i18n::t("Start offset"));
                 if len_field(ui, &mut off, units).changed() {
                     if let Some(ShapeKind::Text { data, .. }) = app.doc.page_mut().shape_mut(id).map(|s| &mut s.kind) {
                         data.path_offset = off;
@@ -1143,7 +1146,7 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                     app.relayout_text(id);
                 }
             });
-            if ui.button("Detach from path").clicked() {
+            if ui.button(crate::i18n::t("Detach from path")).clicked() {
                 app.checkpoint();
                 if let Some(ShapeKind::Text { data, .. }) = app.doc.page_mut().shape_mut(id).map(|s| &mut s.kind) {
                     data.on_path = None;
@@ -1151,7 +1154,7 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 app.relayout_text(id);
             }
         } else if let Some(pid) = path_id {
-            if ui.button("Attach text to selected path").clicked() {
+            if ui.button(crate::i18n::t("Attach text to selected path")).clicked() {
                 app.checkpoint();
                 let path = cutcraft_core::geom::merge_paths(&app.doc.page().shape(pid).unwrap().world_paths());
                 if let Some(s) = app.doc.page_mut().shape_mut(id) {
@@ -1166,10 +1169,10 @@ fn text_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 app.relayout_text(id);
             }
         } else {
-            ui.small("Select this text and a path to place the text along it.");
+            ui.small(crate::i18n::t("Select this text and a path to place the text along it."));
         }
         ui.separator();
-        if ui.button("Convert text to path").clicked() {
+        if ui.button(crate::i18n::t("Convert text to path")).clicked() {
             act = Some(Action::ConvertToPath);
         }
         ui.separator();
@@ -1197,12 +1200,12 @@ fn style_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
     let sel = app.editable_sel();
     let Some(first) = sel.first().and_then(|id| app.doc.page().shape(*id)) else {
-        ui.label("Select shapes to change fill, line and cut style.");
+        ui.label(crate::i18n::t("Select shapes to change fill, line and cut style."));
         return None;
     };
     let mut st = first.style.clone();
     let before = st.clone();
-    ui.heading("Fill");
+    ui.heading(crate::i18n::t("Fill"));
     let mut has_fill = st.fill.is_some();
     let mut fc = rgba_to_c32(st.fill.unwrap_or(Rgba(120, 160, 220, 255)));
     use crate::eyedrop::Target;
@@ -1210,33 +1213,33 @@ fn style_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         (fc, has_fill) = (c, true);
     }
     ui.horizontal(|ui| {
-        ui.checkbox(&mut has_fill, "Filled");
+        ui.checkbox(&mut has_fill, crate::i18n::t("Filled"));
         ui.color_edit_button_srgba(&mut fc);
         pick_button(app, ui, Target::Fill);
     });
-    swatches(ui, &mut fc, &mut has_fill, "Transparent fill: the shape stays filled, with no colour");
+    swatches(ui, &mut fc, &mut has_fill, crate::i18n::t("Transparent fill: the shape stays filled, with no colour"));
     st.fill = if has_fill { Some(c32_to_rgba(fc)) } else { None };
     ui.separator();
-    ui.heading("Line");
+    ui.heading(crate::i18n::t("Line"));
     let mut has_line = st.stroke.is_some();
     let mut lc = rgba_to_c32(st.stroke.unwrap_or(Rgba::RED));
     if let Some(c) = app.eyedrop.take(Target::Line) {
         (lc, has_line) = (c, true);
     }
     ui.horizontal(|ui| {
-        ui.checkbox(&mut has_line, "Show line");
+        ui.checkbox(&mut has_line, crate::i18n::t("Show line"));
         ui.color_edit_button_srgba(&mut lc);
         pick_button(app, ui, Target::Line);
     });
-    swatches(ui, &mut lc, &mut has_line, "Transparent line: it's still there and still cuts, with no colour");
+    swatches(ui, &mut lc, &mut has_line, crate::i18n::t("Transparent line: it's still there and still cuts, with no colour"));
     st.stroke = if has_line { Some(c32_to_rgba(lc)) } else { None };
     ui.horizontal(|ui| {
-        ui.label("Thickness");
+        ui.label(crate::i18n::t("Thickness"));
         len_field(ui, &mut st.stroke_width, units);
     });
-    ui.checkbox(&mut st.no_print, "Don't print (Print & Cut)");
+    ui.checkbox(&mut st.no_print, crate::i18n::t("Don't print (Print & Cut)"));
     ui.separator();
-    ui.heading("Cut style");
+    ui.heading(crate::i18n::t("Cut style"));
     let mut kind = match st.cut {
         CutStyle::NoCut => 0,
         CutStyle::Cut => 1,
@@ -1245,11 +1248,11 @@ fn style_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         CutStyle::Draw => 4,
     };
     ui.horizontal_wrapped(|ui| {
-        ui.radio_value(&mut kind, 0, "No cut");
-        ui.radio_value(&mut kind, 1, "Cut");
-        ui.radio_value(&mut kind, 2, "Cut edge");
-        ui.radio_value(&mut kind, 3, "Perforate");
-        ui.radio_value(&mut kind, 4, "Draw").on_hover_text("Draw the lines with the pen instead of cutting them. Drawing is done first, then the cuts, in the same job: on a Cricut the pen is in holder A, so nothing needs changing.");
+        ui.radio_value(&mut kind, 0, crate::i18n::t("No cut"));
+        ui.radio_value(&mut kind, 1, crate::i18n::t("Cut"));
+        ui.radio_value(&mut kind, 2, crate::i18n::t("Cut edge"));
+        ui.radio_value(&mut kind, 3, crate::i18n::t("Perforate"));
+        ui.radio_value(&mut kind, 4, crate::i18n::t("Draw")).on_hover_text(crate::i18n::t("Draw the lines with the pen instead of cutting them. Drawing is done first, then the cuts, in the same job: on a Cricut the pen is in holder A, so nothing needs changing."));
     });
     let (mut on, mut off) = match st.cut {
         CutStyle::Perforate { on, off } => (on, off),
@@ -1257,9 +1260,9 @@ fn style_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     };
     if kind == 3 {
         ui.horizontal(|ui| {
-            ui.label("Cut");
+            ui.label(crate::i18n::t("Cut"));
             len_field(ui, &mut on, units);
-            ui.label("Gap");
+            ui.label(crate::i18n::t("Gap"));
             len_field(ui, &mut off, units);
         });
     }
@@ -1284,7 +1287,7 @@ fn style_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         app.dirty = true;
     }
     ui.separator();
-    ui.small("Tip: Send ▸ Action by colour cuts each line colour with its own settings.");
+    ui.small(crate::i18n::t("Tip: Send ▸ Action by colour cuts each line colour with its own settings."));
     ui.separator();
     contour_section(app, ui);
     ui.separator();
@@ -1307,9 +1310,9 @@ fn pick_button(app: &mut App, ui: &mut Ui, target: crate::eyedrop::Target) {
         return;
     }
     let on = app.eyedrop.active() == Some(target);
-    if ui.selectable_label(on, "⊙ Pick").on_hover_text("Pick a colour from anywhere on screen - click the colour you want, Esc cancels").clicked() && !on {
+    if ui.selectable_label(on, crate::i18n::t("⊙ Pick")).on_hover_text(crate::i18n::t("Pick a colour from anywhere on screen - click the colour you want, Esc cancels")).clicked() && !on {
         app.eyedrop.start(target);
-        app.status = "Click anywhere on screen to pick its colour - Esc cancels".into();
+        app.status = crate::i18n::t("Click anywhere on screen to pick its colour - Esc cancels").into();
     }
 }
 
@@ -1363,15 +1366,15 @@ fn fit_media_to_mat(p: &mut cutcraft_core::doc::Page) -> bool {
 fn contour_section(app: &mut App, ui: &mut Ui) {
     use cutcraft_core::effectstack::{self, Effect};
     use cutcraft_core::kurbo::Shape as _;
-    ui.heading("Contour");
+    ui.heading(crate::i18n::t("Contour"));
     let sel = app.editable_sel();
     let Some(id) = sel.first().copied().filter(|_| sel.len() == 1) else {
-        ui.weak("Select one shape to choose which of its lines are cut.");
+        ui.weak(crate::i18n::t("Select one shape to choose which of its lines are cut."));
         return;
     };
     let Some(s) = app.doc.page().shape(id) else { return };
     if matches!(s.kind, ShapeKind::Group(_) | ShapeKind::Image(_)) {
-        ui.weak("Contour works on a single path or text (convert groups first).");
+        ui.weak(crate::i18n::t("Contour works on a single path or text (convert groups first)."));
         return;
     }
     // every outline, before any hiding
@@ -1380,16 +1383,16 @@ fn contour_section(app: &mut App, ui: &mut Ui) {
     plain.effects.retain(|e| !matches!(e, Effect::HideContours { .. }));
     let lines = effectstack::subpaths(&plain.world_paths());
     if lines.len() < 2 {
-        ui.weak("This shape has a single outline.");
+        ui.weak(crate::i18n::t("This shape has a single outline."));
         return;
     }
     let mut new_hidden = hidden.clone();
     ui.horizontal(|ui| {
-        if ui.button("Hide all inner").on_hover_text("Cut only the outside edge").clicked() {
+        if ui.button(crate::i18n::t("Hide all inner")).on_hover_text(crate::i18n::t("Cut only the outside edge")).clicked() {
             let biggest = lines.iter().enumerate().max_by(|a, b| a.1.bounding_box().area().total_cmp(&b.1.bounding_box().area())).map(|(i, _)| i).unwrap_or(0);
             new_hidden = (0..lines.len()).filter(|i| *i != biggest).collect();
         }
-        if ui.button("Show all").clicked() {
+        if ui.button(crate::i18n::t("Show all")).clicked() {
             new_hidden.clear();
         }
     });
@@ -1397,7 +1400,7 @@ fn contour_section(app: &mut App, ui: &mut Ui) {
         for (i, l) in lines.iter().enumerate() {
             let mut cut = !new_hidden.contains(&i);
             let b = l.bounding_box();
-            let r = ui.checkbox(&mut cut, format!("Line {} · {:.0} × {:.0} mm", i + 1, b.width(), b.height()));
+            let r = ui.checkbox(&mut cut, crate::i18n::tf("Line {} · {} × {} mm", &[&(i + 1), &format!("{:.0}", b.width()), &format!("{:.0}", b.height())]));
             if r.hovered() {
                 app.cs.highlight = Some(l.clone());
             }
@@ -1425,30 +1428,30 @@ fn contour_section(app: &mut App, ui: &mut Ui) {
 /// Pattern fill: fill a shape with a repeating picture to print (Print Then
 /// Cut); the shape's outline is still cut.
 fn pattern_section(app: &mut App, ui: &mut Ui) {
-    ui.heading("Pattern fill");
+    ui.heading(crate::i18n::t("Pattern fill"));
     ui.horizontal(|ui| {
-        if ui.button(if app.ps.pattern.is_some() { "Change pattern…" } else { "Choose pattern…" }).clicked() {
+        if ui.button(if app.ps.pattern.is_some() { crate::i18n::t("Change pattern…") } else { crate::i18n::t("Choose pattern…") }).clicked() {
             if let Some(path) = rfd::FileDialog::new().add_filter("Images", &["png", "jpg", "jpeg", "bmp", "gif", "webp"]).pick_file() {
                 match std::fs::read(&path) {
                     Ok(b) if image::load_from_memory(&b).is_ok() => app.ps.pattern = Some(std::sync::Arc::new(b)),
-                    _ => app.status = "That file isn't a picture CutCraft can read".into(),
+                    _ => app.status = crate::i18n::t("That file isn't a picture CutCraft can read").into(),
                 }
             }
         }
         if app.ps.pattern.is_some() {
-            ui.label("✔ pattern loaded");
+            ui.label(crate::i18n::t("✔ pattern loaded"));
         }
     });
     egui::Grid::new("pattern").num_columns(2).show(ui, |ui| {
-        ui.label("Tile width");
+        ui.label(crate::i18n::t("Tile width"));
         ui.add(DragValue::new(&mut app.ps.pattern_tile).range(2.0..=500.0).suffix(" mm"));
         ui.end_row();
-        ui.label("Angle");
+        ui.label(crate::i18n::t("Angle"));
         ui.add(DragValue::new(&mut app.ps.pattern_angle).range(-180.0..=180.0).suffix("°"));
         ui.end_row();
     });
     let one = app.editable_sel().len() == 1;
-    if ui.add_enabled(one && app.ps.pattern.is_some(), egui::Button::new("Fill selected shape")).on_disabled_hover_text("Choose a pattern and select one closed shape").clicked() {
+    if ui.add_enabled(one && app.ps.pattern.is_some(), egui::Button::new(crate::i18n::t("Fill selected shape"))).on_disabled_hover_text(crate::i18n::t("Choose a pattern and select one closed shape")).clicked() {
         let id = app.editable_sel()[0];
         let pat = app.ps.pattern.clone().unwrap();
         let (tile, angle) = (app.ps.pattern_tile, app.ps.pattern_angle);
@@ -1456,11 +1459,11 @@ fn pattern_section(app: &mut App, ui: &mut Ui) {
         match cutcraft_core::printflat::pattern_fill(&mut app.doc, id, &pat, tile, angle) {
             Ok(sel) => {
                 app.sel = sel;
-                app.status = "Pattern filled - it prints; the outline is still cut (use Print & Cut marks)".into();
+                app.status = crate::i18n::t("Pattern filled - it prints; the outline is still cut (use Print & Cut marks)").into();
             }
             Err(e) => {
                 app.undo();
-                app.status = format!("Pattern fill: {e}");
+                app.status = crate::i18n::tf("Pattern fill: {}", &[&e]);
             }
         }
     }
@@ -1469,7 +1472,7 @@ fn pattern_section(app: &mut App, ui: &mut Ui) {
 // ------------------------------------------------------------------ layers
 
 fn layers_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
-    ui.heading("Layers");
+    ui.heading(crate::i18n::t("Layers"));
     let mut remove = None;
     let n = app.doc.page().layers.len();
     let now = ui.input(|i| i.time);
@@ -1495,7 +1498,7 @@ fn layers_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         let id = app.doc.page().layers[i].id;
         let count = app.doc.page().shapes.iter().filter(|s| s.layer == id).count();
         let row = ui.horizontal(|ui| {
-            let grip = ui.add(egui::Label::new(egui::RichText::new("☰").weak()).selectable(false).sense(egui::Sense::click_and_drag())).on_hover_text("Drag up or down to change the layer order (higher layers are drawn and cut on top) · right-click for more");
+            let grip = ui.add(egui::Label::new(egui::RichText::new("☰").weak()).selectable(false).sense(egui::Sense::click_and_drag())).on_hover_text(crate::i18n::t("Drag up or down to change the layer order (higher layers are drawn and cut on top) · right-click for more"));
             if grip.dragged() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
             } else if grip.hovered() {
@@ -1506,46 +1509,46 @@ fn layers_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             }
             grip.context_menu(|ui| {
                 let mut pick = |a: LayerAction| layer_action = Some((id, a));
-                if ui.add_enabled(i + 1 < n, egui::Button::new("Bring to top")).clicked() {
+                if ui.add_enabled(i + 1 < n, egui::Button::new(crate::i18n::t("Bring to top"))).clicked() {
                     pick(LayerAction::MoveTo(n - 1));
                     ui.close();
                 }
-                if ui.add_enabled(i + 1 < n, egui::Button::new("Move up")).clicked() {
+                if ui.add_enabled(i + 1 < n, egui::Button::new(crate::i18n::t("Move up"))).clicked() {
                     pick(LayerAction::MoveTo(i + 1));
                     ui.close();
                 }
-                if ui.add_enabled(i > 0, egui::Button::new("Move down")).clicked() {
+                if ui.add_enabled(i > 0, egui::Button::new(crate::i18n::t("Move down"))).clicked() {
                     pick(LayerAction::MoveTo(i.saturating_sub(1)));
                     ui.close();
                 }
-                if ui.add_enabled(i > 0, egui::Button::new("Send to bottom")).clicked() {
+                if ui.add_enabled(i > 0, egui::Button::new(crate::i18n::t("Send to bottom"))).clicked() {
                     pick(LayerAction::MoveTo(0));
                     ui.close();
                 }
                 ui.separator();
-                if ui.button("Select everything on this layer").clicked() {
+                if ui.button(crate::i18n::t("Select everything on this layer")).clicked() {
                     pick(LayerAction::SelectAll);
                     ui.close();
                 }
             });
-            if ui.radio(cur == id, "").on_hover_text("Current layer: new shapes go here, and its objects are listed below").clicked() {
+            if ui.radio(cur == id, "").on_hover_text(crate::i18n::t("Current layer: new shapes go here, and its objects are listed below")).clicked() {
                 app.ps.current_layer = id;
             }
             let l = &mut app.doc.pages[app.doc.active].layers[i];
-            if crate::icons::button(ui, crate::icons::Icon::Preview, 22.0, l.visible, true, if l.visible { "Visible - click to hide" } else { "Hidden - click to show" }).clicked() {
+            if crate::icons::button(ui, crate::icons::Icon::Preview, 22.0, l.visible, true, if l.visible { crate::i18n::t("Visible - click to hide") } else { crate::i18n::t("Hidden - click to show") }).clicked() {
                 l.visible = !l.visible;
             }
             let lock = if l.locked { crate::icons::Icon::Lock } else { crate::icons::Icon::Unlocked };
-            if crate::icons::button(ui, lock, 22.0, l.locked, true, if l.locked { "Locked - click to unlock" } else { "Unlocked - click to lock" }).clicked() {
+            if crate::icons::button(ui, lock, 22.0, l.locked, true, if l.locked { crate::i18n::t("Locked - click to unlock") } else { crate::i18n::t("Unlocked - click to lock") }).clicked() {
                 l.locked = !l.locked;
             }
             let mut c = rgba_to_c32(l.color);
-            if ui.color_edit_button_srgba(&mut c).on_hover_text("Layer colour: shapes on this layer that use it follow it").changed() {
+            if ui.color_edit_button_srgba(&mut c).on_hover_text(crate::i18n::t("Layer colour: shapes on this layer that use it follow it")).changed() {
                 recolour = Some((id, l.color, c32_to_rgba(c)));
             }
             ui.add(egui::TextEdit::singleline(&mut l.name).desired_width(110.0));
-            ui.add(egui::Label::new(egui::RichText::new(count.to_string()).weak()).selectable(false)).on_hover_text(format!("{count} object(s) on this layer"));
-            if n > 1 && ui.small_button("✖").on_hover_text("Delete the layer (its objects move to the bottom layer)").clicked() {
+            ui.add(egui::Label::new(egui::RichText::new(count.to_string()).weak()).selectable(false)).on_hover_text(format!("{count} {}", crate::i18n::t("object(s) on this layer")));
+            if n > 1 && ui.small_button("✖").on_hover_text(crate::i18n::t("Delete the layer (its objects move to the bottom layer)")).clicked() {
                 remove = Some(id);
             }
         });
@@ -1600,15 +1603,15 @@ fn layers_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     }
     // wraps, so the buttons never widen the side panel
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Add layer").clicked() {
+        if ui.button(crate::i18n::t("Add layer")).clicked() {
             app.checkpoint();
             let p = app.doc.page_mut();
             let id = p.layers.iter().map(|l| l.id).max().unwrap_or(0) + 1;
             let cols = [Rgba(30, 90, 220, 255), Rgba(40, 170, 60, 255), Rgba(255, 140, 0, 255), Rgba(120, 60, 200, 255)];
-            p.layers.push(Layer { id, name: format!("Layer {}", id + 1), visible: true, locked: false, color: cols[id as usize % 4] });
+            p.layers.push(Layer { id, name: crate::i18n::tf("Layer {}", &[&(id + 1)]), visible: true, locked: false, color: cols[id as usize % 4] });
             app.ps.current_layer = id;
         }
-        if ui.button("Apply layer colours").on_hover_text("Give every outlined shape its layer's colour (shapes with only a fill are left alone)").clicked() {
+        if ui.button(crate::i18n::t("Apply layer colours")).on_hover_text(crate::i18n::t("Give every outlined shape its layer's colour (shapes with only a fill are left alone)")).clicked() {
             app.checkpoint();
             let p = app.doc.page_mut();
             let colours: Vec<(u32, Rgba)> = p.layers.iter().map(|l| (l.id, l.color)).collect();
@@ -1618,7 +1621,7 @@ fn layers_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                     n += ops::recolour_outline(s, None, *c) as usize;
                 }
             }
-            app.status = format!("{n} shape(s) recoloured to their layer's colour");
+            app.status = crate::i18n::tf("{} shape(s) recoloured to their layer's colour", &[&n]);
         }
     });
     if let Some((id, act)) = layer_action {
@@ -1641,7 +1644,7 @@ fn layers_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         app.checkpoint_named("Move to layer");
         ops::move_to_layer(&mut app.doc, &ids, layer);
         app.ps.current_layer = layer;
-        app.status = format!("Moved {} object(s) to {}", ids.len(), app.doc.page().layer(layer).map(|l| l.name.as_str()).unwrap_or("the layer"));
+        app.status = crate::i18n::tf("Moved {} object(s) to {}", &[&(ids.len()), &(app.doc.page().layer(layer).map(|l| l.name.as_str()).unwrap_or("the layer"))]);
     }
     ui.separator();
     objects_list(app, ui);
@@ -1675,9 +1678,9 @@ enum ObjectAction {
 fn objects_list(app: &mut App, ui: &mut Ui) {
     let cur = app.current_layer();
     ui.horizontal(|ui| {
-        ui.heading("Objects");
+        ui.heading(crate::i18n::t("Objects"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.checkbox(&mut app.ps.x.layers_all, "Show all layers").on_hover_text("List every layer's objects, not just the current layer's");
+            ui.checkbox(&mut app.ps.x.layers_all, crate::i18n::t("Show all layers")).on_hover_text(crate::i18n::t("List every layer's objects, not just the current layer's"));
         });
     });
     let all = app.ps.x.layers_all;
@@ -1692,7 +1695,7 @@ fn objects_list(app: &mut App, ui: &mut Ui) {
         .collect();
     let layers: Vec<(u32, String)> = page.layers.iter().map(|l| (l.id, l.name.clone())).collect();
     if rows.is_empty() {
-        ui.weak(if all { "Nothing on this page yet." } else { "Nothing on this layer - draw something, or drag objects here from another layer." });
+        ui.weak(if all { crate::i18n::t("Nothing on this page yet.") } else { crate::i18n::t("Nothing on this layer - draw something, or drag objects here from another layer.") });
     }
     let mut clicked = None;
     let mut toggle_hide = None;
@@ -1710,10 +1713,10 @@ fn objects_list(app: &mut App, ui: &mut Ui) {
         for (id, name, hidden, locked, layer) in &rows {
             let (id, hidden, locked) = (*id, *hidden, *locked);
             let row = ui.horizontal(|ui| {
-                if crate::icons::button(ui, crate::icons::Icon::Preview, 20.0, !hidden, true, if hidden { "Hidden - click to show" } else { "Visible - click to hide" }).clicked() {
+                if crate::icons::button(ui, crate::icons::Icon::Preview, 20.0, !hidden, true, if hidden { crate::i18n::t("Hidden - click to show") } else { crate::i18n::t("Visible - click to hide") }).clicked() {
                     toggle_hide = Some(id);
                 }
-                if crate::icons::button(ui, if locked { crate::icons::Icon::Lock } else { crate::icons::Icon::Unlocked }, 20.0, locked, true, if locked { "Locked - click to unlock" } else { "Unlocked - click to lock" }).clicked() {
+                if crate::icons::button(ui, if locked { crate::icons::Icon::Lock } else { crate::icons::Icon::Unlocked }, 20.0, locked, true, if locked { crate::i18n::t("Locked - click to unlock") } else { crate::i18n::t("Unlocked - click to lock") }).clicked() {
                     toggle_lock = Some(id);
                 }
                 let label = if all { format!("{name}  ·  {}", layers.iter().find(|l| l.0 == *layer).map(|l| l.1.as_str()).unwrap_or("?")) } else { name.clone() };
@@ -1729,7 +1732,7 @@ fn objects_list(app: &mut App, ui: &mut Ui) {
                     }
                     return;
                 }
-                let r = ui.add(egui::Button::selectable(sel.contains(&id), label)).interact(egui::Sense::drag()).on_hover_text("Click to select (Shift/Ctrl to add) · double-click to rename · drag up or down to restack, or onto a layer · right-click for more");
+                let r = ui.add(egui::Button::selectable(sel.contains(&id), label)).interact(egui::Sense::drag()).on_hover_text(crate::i18n::t("Click to select (Shift/Ctrl to add) · double-click to rename · drag up or down to restack, or onto a layer · right-click for more"));
                 if r.clicked() {
                     clicked = Some(id);
                 }
@@ -1745,32 +1748,32 @@ fn objects_list(app: &mut App, ui: &mut Ui) {
                 r.context_menu(|ui| {
                     let t = targets(id);
                     if t.len() > 1 {
-                        ui.weak(format!("{} selected objects", t.len()));
+                        ui.weak(crate::i18n::tf("{} selected objects", &[&(t.len())]));
                         ui.separator();
                     }
-                    if t.len() == 1 && ui.button("Rename").clicked() {
+                    if t.len() == 1 && ui.button(crate::i18n::t("Rename")).clicked() {
                         start_rename = Some((id, name.clone()));
                         ui.close();
                     }
                     let mut pick = |a: ObjectAction| action = Some((t.clone(), a));
-                    if ui.button("Bring to front").clicked() {
+                    if ui.button(crate::i18n::t("Bring to front")).clicked() {
                         pick(ObjectAction::Arrange(ops::Arrange::Front));
                         ui.close();
                     }
-                    if ui.button("Bring forward").clicked() {
+                    if ui.button(crate::i18n::t("Bring forward")).clicked() {
                         pick(ObjectAction::Arrange(ops::Arrange::Forward));
                         ui.close();
                     }
-                    if ui.button("Send backward").clicked() {
+                    if ui.button(crate::i18n::t("Send backward")).clicked() {
                         pick(ObjectAction::Arrange(ops::Arrange::Backward));
                         ui.close();
                     }
-                    if ui.button("Send to back").clicked() {
+                    if ui.button(crate::i18n::t("Send to back")).clicked() {
                         pick(ObjectAction::Arrange(ops::Arrange::Back));
                         ui.close();
                     }
                     ui.separator();
-                    ui.menu_button("Move to layer", |ui| {
+                    ui.menu_button(crate::i18n::t("Move to layer"), |ui| {
                         for (lid, lname) in &layers {
                             if ui.add_enabled(*lid != *layer || t.len() > 1, egui::Button::new(lname)).clicked() {
                                 pick(ObjectAction::ToLayer(*lid));
@@ -1778,24 +1781,24 @@ fn objects_list(app: &mut App, ui: &mut Ui) {
                             }
                         }
                     });
-                    if ui.button("Select everything on this layer").clicked() {
+                    if ui.button(crate::i18n::t("Select everything on this layer")).clicked() {
                         pick(ObjectAction::SelectLayer);
                         ui.close();
                     }
                     ui.separator();
-                    if ui.button(if hidden { "Show" } else { "Hide" }).clicked() {
+                    if ui.button(if hidden { crate::i18n::t("Show") } else { crate::i18n::t("Hide") }).clicked() {
                         pick(ObjectAction::Hide(!hidden));
                         ui.close();
                     }
-                    if ui.button(if locked { "Unlock" } else { "Lock" }).clicked() {
+                    if ui.button(if locked { crate::i18n::t("Unlock") } else { crate::i18n::t("Lock") }).clicked() {
                         pick(ObjectAction::Lock(!locked));
                         ui.close();
                     }
-                    if ui.button("Duplicate").clicked() {
+                    if ui.button(crate::i18n::t("Duplicate")).clicked() {
                         pick(ObjectAction::Duplicate);
                         ui.close();
                     }
-                    if ui.button("Delete").clicked() {
+                    if ui.button(crate::i18n::t("Delete")).clicked() {
                         pick(ObjectAction::Delete);
                         ui.close();
                     }
@@ -1860,7 +1863,7 @@ fn objects_list(app: &mut App, ui: &mut Ui) {
             ObjectAction::ToLayer(l) => {
                 app.checkpoint_named("Move to layer");
                 ops::move_to_layer(&mut app.doc, &ids, l);
-                app.status = format!("Moved {} object(s) to {}", ids.len(), app.doc.page().layer(l).map(|x| x.name.as_str()).unwrap_or("the layer"));
+                app.status = crate::i18n::tf("Moved {} object(s) to {}", &[&(ids.len()), &(app.doc.page().layer(l).map(|x| x.name.as_str()).unwrap_or("the layer"))]);
             }
             ObjectAction::Hide(h) => {
                 app.checkpoint();
@@ -1930,10 +1933,10 @@ fn auto_threshold(app: &App, img_id: cutcraft_core::doc::ShapeId) -> Option<u8> 
 }
 
 fn trace_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
-    ui.heading("Trace");
+    ui.heading(crate::i18n::t("Trace"));
     let img_id = app.sel.iter().copied().find(|id| app.doc.page().shape(*id).map(|s| s.is_image()).unwrap_or(false));
     let Some(img_id) = img_id else {
-        ui.label("Import an image (File ▸ Import or drag & drop) and select it.");
+        ui.label(crate::i18n::t("Import an image (File ▸ Import or drag & drop) and select it."));
         app.cs.trace_preview = None;
         return None;
     };
@@ -1944,17 +1947,17 @@ fn trace_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         TraceMode::Subject => 2,
     };
     ui.horizontal(|ui| {
-        ui.radio_value(&mut sel, 0, "Brightness");
-        ui.radio_value(&mut sel, 1, "Colour");
-        ui.radio_value(&mut sel, 2, "Subject");
+        ui.radio_value(&mut sel, 0, crate::i18n::t("Brightness"));
+        ui.radio_value(&mut sel, 1, crate::i18n::t("Colour"));
+        ui.radio_value(&mut sel, 2, crate::i18n::t("Subject"));
     });
     if sel == 2 {
-        ui.small("Isolates an object from a plain background - for a photo of a real item.");
+        ui.small(crate::i18n::t("Isolates an object from a plain background - for a photo of a real item."));
     }
     let p = &mut app.ps.trace;
     if sel == 1 {
         ui.horizontal(|ui| {
-            ui.label("Colour");
+            ui.label(crate::i18n::t("Colour"));
             ui.color_edit_button_srgba(&mut app.ps.trace_colour);
         });
         let c = app.ps.trace_colour;
@@ -1973,26 +1976,26 @@ fn trace_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         ui.label(thresh_label);
         ui.add(egui::Slider::new(&mut p.threshold, 0..=255));
         ui.end_row();
-        ui.label("Low-pass (blur)");
+        ui.label(crate::i18n::t("Low-pass (blur)"));
         ui.add(egui::Slider::new(&mut p.blur, 0..=10));
         ui.end_row();
-        ui.label("Despeckle (px)");
+        ui.label(crate::i18n::t("Despeckle (px)"));
         ui.add(egui::Slider::new(&mut p.despeckle, 0..=500).logarithmic(true));
         ui.end_row();
-        ui.label("Smoothness");
+        ui.label(crate::i18n::t("Smoothness"));
         ui.add(egui::Slider::new(&mut p.tolerance, 0.3..=5.0));
         ui.end_row();
     });
-    ui.checkbox(&mut p.smooth, "Fit curves");
-    ui.checkbox(&mut p.centerline, "Centre-line (single stroke - for pens/foil/engrave)");
-    ui.checkbox(&mut p.invert, "Invert");
+    ui.checkbox(&mut p.smooth, crate::i18n::t("Fit curves"));
+    ui.checkbox(&mut p.centerline, crate::i18n::t("Centre-line (single stroke - for pens/foil/engrave)"));
+    ui.checkbox(&mut p.invert, crate::i18n::t("Invert"));
     // Auto threshold (Otsu) for brightness mode.
-    if sel == 0 && ui.button("Auto threshold").clicked() {
+    if sel == 0 && ui.button(crate::i18n::t("Auto threshold")).clicked() {
         if let Some(t) = auto_threshold(app, img_id) {
             app.ps.trace.threshold = t;
         }
     }
-    ui.checkbox(&mut app.ps.trace_live, "Live preview");
+    ui.checkbox(&mut app.ps.trace_live, crate::i18n::t("Live preview"));
     let params = app.ps.trace.clone();
     let compute = |app: &App, outer: bool| -> Option<cutcraft_core::kurbo::BezPath> {
         let s = app.doc.page().shape(img_id)?;
@@ -2022,7 +2025,7 @@ fn trace_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let do_trace = |app: &mut App, outer: bool, detach: bool| {
         if let Some(p) = compute(app, outer) {
             if p.elements().is_empty() {
-                app.status = "Trace found nothing - adjust the threshold".into();
+                app.status = crate::i18n::t("Trace found nothing - adjust the threshold").into();
                 return;
             }
             app.checkpoint();
@@ -2035,17 +2038,17 @@ fn trace_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             }
             app.sel = vec![id];
             app.cs.trace_preview = None;
-            app.status = "Traced".into();
+            app.status = crate::i18n::t("Traced").into();
         }
     };
     ui.horizontal_wrapped(|ui| {
-        if ui.button("Trace").clicked() {
+        if ui.button(crate::i18n::t("Trace")).clicked() {
             do_trace(app, false, false);
         }
-        if ui.button("Trace outer edge").clicked() {
+        if ui.button(crate::i18n::t("Trace outer edge")).clicked() {
             do_trace(app, true, false);
         }
-        if ui.button("Trace & detach").clicked() {
+        if ui.button(crate::i18n::t("Trace & detach")).clicked() {
             do_trace(app, false, true);
         }
     });
@@ -2058,9 +2061,9 @@ fn effects_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
     let sel = app.editable_sel();
     let has_sel = !sel.is_empty();
-    egui::CollapsingHeader::new("Rhinestones").default_open(true).show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Rhinestones")).default_open(true).show(ui, |ui| {
         egui::Grid::new("rs").num_columns(2).show(ui, |ui| {
-            ui.label("Stone diameter");
+            ui.label(crate::i18n::t("Stone diameter"));
             ui.horizontal(|ui| {
                 len_field(ui, &mut app.ps.stone_d, units);
                 for (n, d) in [("SS6", 2.0), ("SS10", 2.8), ("SS16", 3.9), ("SS20", 4.7)] {
@@ -2070,57 +2073,57 @@ fn effects_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 }
             });
             ui.end_row();
-            ui.label("Spacing");
+            ui.label(crate::i18n::t("Spacing"));
             len_field(ui, &mut app.ps.stone_gap, units);
             ui.end_row();
-            ui.label("Layout");
-            egui::ComboBox::from_id_salt("sl").selected_text(["Outline", "Double outline", "Fill"][app.ps.stone_layout]).show_ui(ui, |ui| {
+            ui.label(crate::i18n::t("Layout"));
+            egui::ComboBox::from_id_salt("sl").selected_text([crate::i18n::t("Outline"), crate::i18n::t("Double outline"), crate::i18n::t("Fill")][app.ps.stone_layout]).show_ui(ui, |ui| {
                 for (i, n) in ["Outline", "Double outline", "Fill"].iter().enumerate() {
                     ui.selectable_value(&mut app.ps.stone_layout, i, *n);
                 }
             });
             ui.end_row();
         });
-        if ui.add_enabled(has_sel, egui::Button::new("Create rhinestone template")).clicked() {
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Create rhinestone template"))).clicked() {
             let (d, g) = (app.ps.stone_d, app.ps.stone_gap);
             let l = [StoneLayout::Outline, StoneLayout::DoubleOutline, StoneLayout::Fill][app.ps.stone_layout];
             let s = sel.clone();
             app.edit(|doc, _| Some(effects::rhinestones(doc, &s, d, g, l)));
         }
     });
-    egui::CollapsingHeader::new("Sketch fill (pens)").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Sketch fill (pens)")).show(ui, |ui| {
         egui::Grid::new("hatch").num_columns(2).show(ui, |ui| {
-            ui.label("Line spacing");
+            ui.label(crate::i18n::t("Line spacing"));
             len_field(ui, &mut app.ps.hatch_spacing, units);
             ui.end_row();
-            ui.label("Angle");
+            ui.label(crate::i18n::t("Angle"));
             ui.add(DragValue::new(&mut app.ps.hatch_angle).suffix("°"));
             ui.end_row();
         });
-        ui.checkbox(&mut app.ps.hatch_cross, "Cross-hatch");
-        if ui.add_enabled(has_sel, egui::Button::new("Add sketch fill")).clicked() {
+        ui.checkbox(&mut app.ps.hatch_cross, crate::i18n::t("Cross-hatch"));
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Add sketch fill"))).clicked() {
             let (sp, a, c) = (app.ps.hatch_spacing, app.ps.hatch_angle, app.ps.hatch_cross);
             let s = sel.clone();
             app.edit(|doc, _| Some(effects::hatch(doc, &s, sp, a, c)));
         }
     });
-    egui::CollapsingHeader::new("Stipple dots").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Stipple dots")).show(ui, |ui| {
         egui::Grid::new("stip").num_columns(2).show(ui, |ui| {
-            ui.checkbox(&mut app.ps.stip_use_fill, "Fill spacing");
+            ui.checkbox(&mut app.ps.stip_use_fill, crate::i18n::t("Fill spacing"));
             len_field(ui, &mut app.ps.stip_fill, units);
             ui.end_row();
-            ui.checkbox(&mut app.ps.stip_use_edge, "Edge spacing");
+            ui.checkbox(&mut app.ps.stip_use_edge, crate::i18n::t("Edge spacing"));
             len_field(ui, &mut app.ps.stip_edge, units);
             ui.end_row();
-            ui.label("Pattern");
+            ui.label(crate::i18n::t("Pattern"));
             ui.horizontal(|ui| {
-                ui.radio_value(&mut app.ps.stip_pattern, 0, "Grid");
-                ui.radio_value(&mut app.ps.stip_pattern, 1, "Hex");
-                ui.radio_value(&mut app.ps.stip_pattern, 2, "Random");
+                ui.radio_value(&mut app.ps.stip_pattern, 0, crate::i18n::t("Grid"));
+                ui.radio_value(&mut app.ps.stip_pattern, 1, crate::i18n::t("Hex"));
+                ui.radio_value(&mut app.ps.stip_pattern, 2, crate::i18n::t("Random"));
             });
             ui.end_row();
         });
-        if ui.add_enabled(has_sel, egui::Button::new("Stipple selection")).clicked() {
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Stipple selection"))).clicked() {
             let f = app.ps.stip_use_fill.then_some(app.ps.stip_fill);
             let e = app.ps.stip_use_edge.then_some(app.ps.stip_edge);
             let pat = [effects::StipplePattern::Grid, effects::StipplePattern::Hex, effects::StipplePattern::Random][app.ps.stip_pattern];
@@ -2129,118 +2132,118 @@ fn effects_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
         let img = sel.iter().copied().find(|id| app.doc.page().shape(*id).map(|s| s.is_image()).unwrap_or(false));
         ui.horizontal(|ui| {
-            ui.label("Image contrast");
+            ui.label(crate::i18n::t("Image contrast"));
             ui.add(egui::Slider::new(&mut app.ps.stip_contrast, 0.5..=3.0));
         });
-        if ui.add_enabled(img.is_some(), egui::Button::new("Stipple selected image")).clicked() {
+        if ui.add_enabled(img.is_some(), egui::Button::new(crate::i18n::t("Stipple selected image"))).clicked() {
             let (sp, c) = (app.ps.stip_fill, app.ps.stip_contrast);
             let id = img.unwrap();
             app.edit(|doc, _| Some(effects::stipple_image(doc, id, sp, c)));
         }
-        ui.small("Send with action “Stipple (dots)”: every dot becomes one tool plunge.");
+        ui.small(crate::i18n::t("Send with action “Stipple (dots)”: every dot becomes one tool plunge."));
     });
-    egui::CollapsingHeader::new("Emboss fill").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Emboss fill")).show(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label("Line spacing");
+            ui.label(crate::i18n::t("Line spacing"));
             len_field(ui, &mut app.ps.emb_spacing, units);
         });
         ui.horizontal(|ui| {
-            ui.radio_value(&mut app.ps.emb_hatch, false, "Concentric");
-            ui.radio_value(&mut app.ps.emb_hatch, true, "Hatch");
+            ui.radio_value(&mut app.ps.emb_hatch, false, crate::i18n::t("Concentric"));
+            ui.radio_value(&mut app.ps.emb_hatch, true, crate::i18n::t("Hatch"));
             if app.ps.emb_hatch {
                 ui.add(DragValue::new(&mut app.ps.emb_angle).suffix("°"));
             }
         });
-        if ui.add_enabled(has_sel, egui::Button::new("Create emboss paths")).clicked() {
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Create emboss paths"))).clicked() {
             let (sp, h, a) = (app.ps.emb_spacing, app.ps.emb_hatch, app.ps.emb_angle);
             let s = sel.clone();
             let fill = if h { effects::EmbossFill::Hatch } else { effects::EmbossFill::Concentric };
             app.edit(|doc, _| Some(effects::emboss(doc, &s, sp, fill, a)));
         }
-        ui.small("Purple lines: send them with the emboss tool (Send ▸ By line colour ▸ Emboss).");
+        ui.small(crate::i18n::t("Purple lines: send them with the emboss tool (Send ▸ By line colour ▸ Emboss)."));
     });
-    egui::CollapsingHeader::new("Pop-up card").show(ui, |ui| {
-        ui.label("Card folds across the middle of the page. Select the artwork that should pop up.");
+    egui::CollapsingHeader::new(crate::i18n::t("Pop-up card")).show(ui, |ui| {
+        ui.label(crate::i18n::t("Card folds across the middle of the page. Select the artwork that should pop up."));
         egui::Grid::new("pop").num_columns(2).show(ui, |ui| {
-            ui.label("Pop-out depth");
+            ui.label(crate::i18n::t("Pop-out depth"));
             len_field(ui, &mut app.ps.pop_depth, units);
             ui.end_row();
-            ui.label("Attachment overlap");
+            ui.label(crate::i18n::t("Attachment overlap"));
             len_field(ui, &mut app.ps.pop_overlap, units);
             ui.end_row();
         });
-        if ui.add_enabled(has_sel, egui::Button::new("Make pop-up")).clicked() {
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Make pop-up"))).clicked() {
             let (d, o) = (app.ps.pop_depth, app.ps.pop_overlap);
             let fold = app.doc.page().height / 2.0;
             let s = sel.clone();
             app.edit(|doc, _| Some(effects::popup(doc, &s, fold, d, o)));
-            app.status = "Pop-up made: red = cut, blue dashed = fold".into();
+            app.status = crate::i18n::t("Pop-up made: red = cut, blue dashed = fold").into();
         }
     });
-    egui::CollapsingHeader::new("Contour / sticker outline").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Contour / sticker outline")).show(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label("Distance");
+            ui.label(crate::i18n::t("Distance"));
             len_field(ui, &mut app.ps.contour_dist, units);
             ui.color_edit_button_srgba(&mut app.ps.contour_col);
         });
-        if ui.add_enabled(has_sel, egui::Button::new("Add contour")).clicked() {
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Add contour"))).clicked() {
             let (d, c) = (app.ps.contour_dist, c32_to_rgba(app.ps.contour_col));
             let s = sel.clone();
             app.edit(|doc, _| Some(effects::contour(doc, &s, d, c)));
         }
     });
-    egui::CollapsingHeader::new("Shadow / blackout layer").show(ui, |ui| {
-        ui.small("Solid outer silhouette behind the artwork - a base layer for HTV/paper stacking.");
+    egui::CollapsingHeader::new(crate::i18n::t("Shadow / blackout layer")).show(ui, |ui| {
+        ui.small(crate::i18n::t("Solid outer silhouette behind the artwork - a base layer for HTV/paper stacking."));
         ui.horizontal(|ui| {
-            ui.label("Layer colour");
+            ui.label(crate::i18n::t("Layer colour"));
             ui.color_edit_button_srgba(&mut app.ps.layer_col);
         });
-        if ui.add_enabled(has_sel, egui::Button::new("Add blackout layer")).clicked() {
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Add blackout layer"))).clicked() {
             let c = c32_to_rgba(app.ps.layer_col);
             let s = sel.clone();
             app.edit(|doc, _| Some(effects::blackout(doc, &s, c)));
         }
         ui.horizontal(|ui| {
-            ui.label("Shadow grow");
+            ui.label(crate::i18n::t("Shadow grow"));
             len_field(ui, &mut app.ps.shadow_dist, units);
         });
-        if ui.add_enabled(has_sel, egui::Button::new("Add shadow layer")).clicked() {
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Add shadow layer"))).clicked() {
             let (d, c) = (app.ps.shadow_dist, c32_to_rgba(app.ps.layer_col));
             let s = sel.clone();
             app.edit(|doc, _| Some(effects::shadow_layer(doc, &s, d, c)));
         }
     });
-    egui::CollapsingHeader::new("Weeding").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Weeding")).show(ui, |ui| {
         ui.horizontal(|ui| {
-            ui.label("Border margin");
+            ui.label(crate::i18n::t("Border margin"));
             len_field(ui, &mut app.ps.weed_margin, units);
         });
         ui.horizontal(|ui| {
-            ui.label("Weed lines each way");
+            ui.label(crate::i18n::t("Weed lines each way"));
             ui.add(DragValue::new(&mut app.ps.weed_lines).range(0..=20));
         });
-        if ui.add_enabled(has_sel, egui::Button::new("Add weed box & lines")).clicked() {
+        if ui.add_enabled(has_sel, egui::Button::new(crate::i18n::t("Add weed box & lines"))).clicked() {
             let (m, n) = (app.ps.weed_margin, app.ps.weed_lines);
             let s = sel.clone();
             app.edit(|doc, _| Some(effects::weed(doc, &s, m, n)));
         }
     });
-    egui::CollapsingHeader::new("Puzzle").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Puzzle")).show(ui, |ui| {
         egui::Grid::new("pz").num_columns(2).show(ui, |ui| {
-            ui.label("Rows × columns");
+            ui.label(crate::i18n::t("Rows × columns"));
             ui.horizontal(|ui| {
                 ui.add(DragValue::new(&mut app.ps.puzzle_rows).range(1..=40));
                 ui.add(DragValue::new(&mut app.ps.puzzle_cols).range(1..=40));
             });
             ui.end_row();
-            ui.label("Knob size");
+            ui.label(crate::i18n::t("Knob size"));
             ui.add(egui::Slider::new(&mut app.ps.puzzle_knob, 0.0..=0.4));
             ui.end_row();
-            ui.label("Random seed");
+            ui.label(crate::i18n::t("Random seed"));
             ui.add(DragValue::new(&mut app.ps.puzzle_seed));
             ui.end_row();
         });
-        if ui.button(if has_sel { "Puzzle over selection area" } else { "Puzzle over page" }).clicked() {
+        if ui.button(if has_sel { crate::i18n::t("Puzzle over selection area") } else { crate::i18n::t("Puzzle over page") }).clicked() {
             let area = ops::selection_bbox(&app.doc, &sel).unwrap_or_else(|| {
                 let p = app.doc.page();
                 Rect::new(10.0, 10.0, p.width - 10.0, p.height - 10.0)
@@ -2249,17 +2252,17 @@ fn effects_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             app.edit(|doc, _| Some(effects::puzzle(doc, area, r, c, k, sd)));
         }
     });
-    egui::CollapsingHeader::new("Nesting").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Nesting")).show(ui, |ui| {
         egui::Grid::new("nest").num_columns(2).show(ui, |ui| {
-            ui.label("Padding");
+            ui.label(crate::i18n::t("Padding"));
             len_field(ui, &mut app.ps.nest_pad, units);
             ui.end_row();
-            ui.label("Page margin");
+            ui.label(crate::i18n::t("Page margin"));
             len_field(ui, &mut app.ps.nest_margin, units);
             ui.end_row();
         });
-        ui.checkbox(&mut app.ps.nest_rotate, "Allow 90° rotation");
-        if ui.add_enabled(sel.len() > 1, egui::Button::new("Nest selection")).clicked() {
+        ui.checkbox(&mut app.ps.nest_rotate, crate::i18n::t("Allow 90° rotation"));
+        if ui.add_enabled(sel.len() > 1, egui::Button::new(crate::i18n::t("Nest selection"))).clicked() {
             let (p, m, r) = (app.ps.nest_pad, app.ps.nest_margin, app.ps.nest_rotate);
             let s = sel.clone();
             let mut ok = true;
@@ -2269,40 +2272,40 @@ fn effects_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             });
             app.status = if ok { "Nested".into() } else { "Nested - some shapes don't fit on the page".into() };
         }
-        ui.small("Packs the real outlines so shapes tuck into each other; rotation tries 90° steps.");
+        ui.small(crate::i18n::t("Packs the real outlines so shapes tuck into each other; rotation tries 90° steps."));
     });
-    egui::CollapsingHeader::new("Tile / slice large designs").show(ui, |ui| {
+    egui::CollapsingHeader::new(crate::i18n::t("Tile / slice large designs")).show(ui, |ui| {
         egui::Grid::new("tile").num_columns(2).show(ui, |ui| {
-            ui.label("Tile width");
+            ui.label(crate::i18n::t("Tile width"));
             len_field(ui, &mut app.ps.tile_w, units);
             ui.end_row();
-            ui.label("Tile height");
+            ui.label(crate::i18n::t("Tile height"));
             len_field(ui, &mut app.ps.tile_h, units);
             ui.end_row();
-            ui.label("Seams");
+            ui.label(crate::i18n::t("Seams"));
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut app.ps.tile_joint, 0, "Straight");
-                ui.selectable_value(&mut app.ps.tile_joint, 1, "Dovetail");
-                ui.selectable_value(&mut app.ps.tile_joint, 2, "Puzzle");
+                ui.selectable_value(&mut app.ps.tile_joint, 0, crate::i18n::t("Straight"));
+                ui.selectable_value(&mut app.ps.tile_joint, 1, crate::i18n::t("Dovetail"));
+                ui.selectable_value(&mut app.ps.tile_joint, 2, crate::i18n::t("Puzzle"));
             });
             ui.end_row();
             if app.ps.tile_joint == 0 {
-                ui.label("Overlap");
+                ui.label(crate::i18n::t("Overlap"));
                 len_field(ui, &mut app.ps.tile_overlap, units);
                 ui.end_row();
             } else {
-                ui.label("Joint size");
+                ui.label(crate::i18n::t("Joint size"));
                 len_field(ui, &mut app.ps.tile_joint_size, units);
                 ui.end_row();
-                ui.label("Joint spacing");
+                ui.label(crate::i18n::t("Joint spacing"));
                 len_field(ui, &mut app.ps.tile_joint_spacing, units);
                 ui.end_row();
             }
         });
         if app.ps.tile_joint != 0 {
-            ui.small("Seams are cut as interlocking joints so the pieces lock together - for big signs and wall art.");
+            ui.small(crate::i18n::t("Seams are cut as interlocking joints so the pieces lock together - for big signs and wall art."));
         }
-        if ui.button("Split page into tile pages").clicked() {
+        if ui.button(crate::i18n::t("Split page into tile pages")).clicked() {
             let (w, h) = (app.ps.tile_w, app.ps.tile_h);
             app.checkpoint();
             let n = match app.ps.tile_joint {
@@ -2312,7 +2315,7 @@ fn effects_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                     effects::tile_to_pages_jointed(&mut app.doc, w, h, joint, app.ps.tile_joint_size, app.ps.tile_joint_spacing)
                 }
             };
-            app.status = format!("Created {n} tile page(s) - see the page tabs");
+            app.status = crate::i18n::tf("Created {} tile page(s) - see the page tabs", &[&n]);
         }
     });
     None
@@ -2322,7 +2325,7 @@ fn effects_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
 
 fn printcut_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     let units = app.prefs.units;
-    ui.heading("Registration marks");
+    ui.heading(crate::i18n::t("Registration marks"));
     let mut r: RegMarks = app.doc.page().regmarks.clone();
     let before = r.clone();
     // the Maker 3 finds a printed box; other machines find corner marks
@@ -2336,27 +2339,27 @@ fn printcut_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         (false, MarkStyle::SensorBox) => r.style = MarkStyle::Corners,
         _ => {}
     }
-    ui.checkbox(&mut r.enabled, "Enable registration marks");
+    ui.checkbox(&mut r.enabled, crate::i18n::t("Enable registration marks"));
     egui::Grid::new("rm").num_columns(2).show(ui, |ui| {
         if !maker3 {
-            ui.label("Mark length");
+            ui.label(crate::i18n::t("Mark length"));
             len_field(ui, &mut r.length, units);
             ui.end_row();
-            ui.label("Thickness");
+            ui.label(crate::i18n::t("Thickness"));
             len_field(ui, &mut r.thickness, units);
             ui.end_row();
         }
-        ui.label(if maker3 { "Margin from page edge" } else { "Inset from edge" });
+        ui.label(if maker3 { crate::i18n::t("Margin from page edge") } else { crate::i18n::t("Inset from edge") });
         len_field(ui, &mut r.inset, units);
         ui.end_row();
     });
     if maker3 {
         r.inset = r.inset.max(11.0);
-        ui.small("The Maker 3 looks for a 3 mm black box printed 3 mm round your artwork, so it only takes the paper the design needs. Keep the artwork inside the dashed area (the box needs at least 11 mm from the paper's top and left edges; 15 is safest), and anything else dark at least 15 mm outside the box.");
+        ui.small(crate::i18n::t("The Maker 3 looks for a 3 mm black box printed 3 mm round your artwork, so it only takes the paper the design needs. Keep the artwork inside the dashed area (the box needs at least 11 mm from the paper's top and left edges; 15 is safest), and anything else dark at least 15 mm outside the box."));
         ui.add_space(4.0);
-        ui.label("Find the sheet by scanning");
+        ui.label(crate::i18n::t("Find the sheet by scanning"));
         for s in cutcraft_core::regmarks::BoxScan::ALL {
-            ui.radio_value(&mut r.scan, s, s.label()).on_hover_text(s.about());
+            ui.radio_value(&mut r.scan, s, crate::i18n::t(s.label())).on_hover_text(crate::i18n::t(s.about()));
         }
         ui.small(r.scan.about());
     }
@@ -2365,35 +2368,35 @@ fn printcut_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         app.doc.page_mut().regmarks = r;
     }
     ui.separator();
-    ui.label("Workflow:");
-    ui.label("1. Keep artwork inside the dashed orange safe area.");
-    ui.label("2. Print it (or export the print PDF) at 100% scale.");
+    ui.label(crate::i18n::t("Workflow:"));
+    ui.label(crate::i18n::t("1. Keep artwork inside the dashed orange safe area."));
+    ui.label(crate::i18n::t("2. Print it (or export the print PDF) at 100% scale."));
     if maker3 {
-        ui.label("3. Put the sheet in the mat's top-left corner, load the mat, and Send - the machine scans the box first, then cuts.");
-        ui.small("White matt paper works best. If cuts always land off the print the same way, set a Print & Cut correction in the Machine tab's Machine settings.");
+        ui.label(crate::i18n::t("3. Put the sheet in the mat's top-left corner, load the mat, and Send - the machine scans the box first, then cuts."));
+        ui.small(crate::i18n::t("White matt paper works best. If cuts always land off the print the same way, set a Print & Cut correction in the Machine tab's Machine settings."));
     } else {
-        ui.label("3. Load the printed sheet and Send - the cutter scans the marks first.");
+        ui.label(crate::i18n::t("3. Load the printed sheet and Send - the cutter scans the marks first."));
     }
     let mut act = None;
     ui.horizontal(|ui| {
-        if ui.button("🖨 Print…").on_hover_text("Send the page with its marks straight to a printer, at exact size (Ctrl+P)").clicked() {
+        if ui.button(crate::i18n::t("🖨 Print…")).on_hover_text(crate::i18n::t("Send the page with its marks straight to a printer, at exact size (Ctrl+P)")).clicked() {
             act = Some(Action::Print);
         }
-        if ui.button("Export print PDF…").clicked() {
+        if ui.button(crate::i18n::t("Export print PDF…")).clicked() {
             act = Some(Action::ExportPdf);
         }
     });
-    ui.small("Shapes marked “Don't print” and all cut-only lines are left out of the print.");
+    ui.small(crate::i18n::t("Shapes marked “Don't print” and all cut-only lines are left out of the print."));
     if maker3 {
         return act;
     }
     ui.separator();
-    ui.heading("Calibration");
+    ui.heading(crate::i18n::t("Calibration"));
     match app.prefs.print_cut_calibration.get(&app.doc.machine) {
-        Some(c) => ui.label(format!("Calibrated for this machine: {}.", c.describe(app.doc.page()))),
-        None => ui.label("If cuts land a little off the print every time, calibrate to correct it."),
+        Some(c) => ui.label(crate::i18n::tf("Calibrated for this machine: {}.", &[&(c.describe(app.doc.page()))])),
+        None => ui.label(crate::i18n::t("If cuts land a little off the print every time, calibrate to correct it.")),
     };
-    if ui.button("Calibrate Print & Cut…").on_hover_text("Print and cut a test sheet, photograph it, and CutCraft corrects the offset").clicked() {
+    if ui.button(crate::i18n::t("Calibrate Print & Cut…")).on_hover_text(crate::i18n::t("Print and cut a test sheet, photograph it, and CutCraft corrects the offset")).clicked() {
         crate::calibrate::open(app);
     }
     act
@@ -2410,7 +2413,7 @@ fn machine_line(app: &mut App, ui: &mut Ui) {
         _ => name,
     };
     ui.horizontal(|ui| {
-        ui.label("Machine:");
+        ui.label(crate::i18n::t("Machine:"));
         ui.strong(name);
     });
     ui.horizontal(|ui| {
@@ -2420,9 +2423,9 @@ fn machine_line(app: &mut App, ui: &mut Ui) {
                 "connecting…" => Color32::from_rgb(230, 170, 50),
                 _ => Color32::from_rgb(225, 75, 70),
             };
-            let text = RichText::new(format!("● {s}")).strong().color(colour);
+            let text = RichText::new(format!("● {}", crate::i18n::t(s))).strong().color(colour);
             if s == "not connected" {
-                let r = ui.add(egui::Button::new(text).frame(false)).on_hover_text("Click to connect with the last settings");
+                let r = ui.add(egui::Button::new(text).frame(false)).on_hover_text(crate::i18n::t("Click to connect with the last settings"));
                 if r.hovered() {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
@@ -2433,7 +2436,7 @@ fn machine_line(app: &mut App, ui: &mut Ui) {
                 ui.label(text);
             }
         }
-        if ui.button("Change machine").on_hover_text("The Machine tab: which machine, how it's connected, and its settings").clicked() {
+        if ui.button(crate::i18n::t("Change machine")).on_hover_text(crate::i18n::t("The Machine tab: which machine, how it's connected, and its settings")).clicked() {
             app.panel = Panel::Machine;
         }
     });
@@ -2454,7 +2457,7 @@ fn connection_state(app: &App) -> Option<&'static str> {
 /// Everything about the machine in one place: which one, how it's
 /// connected, and its controls and settings.
 fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
-    ui.heading("Machine");
+    ui.heading(crate::i18n::t("Machine"));
     let mut machine = app.doc.machine.clone();
     // scroll the open list to the chosen machine, once each time it opens
     let scrolled = egui::Id::new("machine-list-scrolled");
@@ -2481,16 +2484,16 @@ fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         app.prefs.protocol = machines::by_id(&app.doc.machine).protocol;
     }
     let m = machines::by_id(&app.doc.machine);
-    ui.label(format!("Max cutting width {:.0} mm · {} tool slot(s)", m.max_width, m.tool_slots));
+    ui.label(crate::i18n::tf("Max cutting width {} mm · {} tool slot(s)", &[&format!("{:.0}", m.max_width), &m.tool_slots]));
     let brother = is_brother(app);
     let maker3 = cutcraft_core::grbl::is_maker3(&app.doc.machine);
     let grbl = !brother && protocol(app) == gpgl::Protocol::Grbl;
     // ---- protocol (none to choose for a Brother machine or the Maker 3)
     if !brother && !maker3 {
         ui.separator();
-        ui.heading("Protocol");
+        ui.heading(crate::i18n::t("Protocol"));
         ui.horizontal(|ui| {
-            ui.label("Language:");
+            ui.label(crate::i18n::t("Language:"));
             egui::ComboBox::from_id_salt("proto")
                 .selected_text(gpgl::Protocol::ALL.iter().find(|(p, _)| *p == protocol(app)).map(|(_, n)| *n).unwrap_or(""))
                 .show_ui(ui, |ui| {
@@ -2504,7 +2507,7 @@ fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         });
         if protocol(app) == gpgl::Protocol::Gpgl {
             ui.horizontal(|ui| {
-                ui.label("GPGL dialect:");
+                ui.label(crate::i18n::t("GPGL dialect:"));
                 egui::ComboBox::from_id_salt("dialect")
                     .selected_text(gpgl::GpglDialect::ALL.iter().find(|(d, _)| *d == app.prefs.gpgl_dialect).map(|(_, n)| *n).unwrap_or(""))
                     .show_ui(ui, |ui| {
@@ -2514,12 +2517,12 @@ fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                     });
             });
             if app.prefs.gpgl_dialect == gpgl::GpglDialect::Graphtec {
-                ui.small("Experimental Graphtec command forms - run a test cut first.");
+                ui.small(crate::i18n::t("Experimental Graphtec command forms - run a test cut first."));
             }
         } else if protocol(app) == gpgl::Protocol::Grbl {
-            ui.small("G-code streamed over a serial port to a GRBL controller: hobby CNC drag knives, pen plotters and lasers.");
+            ui.small(crate::i18n::t("G-code streamed over a serial port to a GRBL controller: hobby CNC drag knives, pen plotters and lasers."));
         } else {
-            ui.small("HP-GL output for non-Silhouette cutters (Roland, GCC, USCutter, …).");
+            ui.small(crate::i18n::t("HP-GL output for non-Silhouette cutters (Roland, GCC, USCutter, …)."));
         }
 
     }
@@ -2527,30 +2530,25 @@ fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     // ---- connection (a Brother machine has none: its job is saved as a file)
     ui.separator();
     if brother {
-        ui.heading("Brother ScanNCut");
-        ui.label("Connect the ScanNCut by USB and Send, or save an .fcm file for CanvasWorkspace or a USB stick.");
-        ui.small(format!(
-            "Uses the {} mat's cut area ({:.0} × {:.0} mm). Cut groups cut; Sketch/Score groups draw with the pen; Emboss groups emboss. The machine does its own blade compensation.",
-            if app.doc.page().mat == cutcraft_core::doc::MatKind::Mat12x24 { "12 × 24 in" } else { "12 × 12 in" },
-            cutcraft_core::fcm::cut_area_mm(app.doc.page().mat).0,
-            cutcraft_core::fcm::cut_area_mm(app.doc.page().mat).1
-        ));
+        ui.heading(crate::i18n::t("Brother ScanNCut"));
+        ui.label(crate::i18n::t("Connect the ScanNCut by USB and Send, or save an .fcm file for CanvasWorkspace or a USB stick."));
+        ui.small(crate::i18n::tf("Uses the {} mat's cut area ({} × {} mm). Cut groups cut; Sketch/Score groups draw with the pen; Emboss groups emboss. The machine does its own blade compensation.", &[&(if app.doc.page().mat == cutcraft_core::doc::MatKind::Mat12x24 { crate::i18n::t("12 × 24 in") } else { crate::i18n::t("12 × 12 in") }), &format!("{:.0}", cutcraft_core::fcm::cut_area_mm(app.doc.page().mat).0), &format!("{:.0}", cutcraft_core::fcm::cut_area_mm(app.doc.page().mat).1)]));
     }
     if grbl {
         crate::grbl_ui::section(app, ui);
     }
     if !brother && !grbl {
-        ui.heading("Connection");
+        ui.heading(crate::i18n::t("Connection"));
         ui.horizontal(|ui| {
-            ui.radio_value(&mut app.ps.conn, Conn::Usb, "USB");
-            ui.radio_value(&mut app.ps.conn, Conn::Bluetooth, "Bluetooth");
-            ui.radio_value(&mut app.ps.conn, Conn::Tcp, "Network");
-            ui.radio_value(&mut app.ps.conn, Conn::File, "File");
+            ui.radio_value(&mut app.ps.conn, Conn::Usb, crate::i18n::t("USB"));
+            ui.radio_value(&mut app.ps.conn, Conn::Bluetooth, crate::i18n::t("Bluetooth"));
+            ui.radio_value(&mut app.ps.conn, Conn::Tcp, crate::i18n::t("Network"));
+            ui.radio_value(&mut app.ps.conn, Conn::File, crate::i18n::t("File"));
         });
         match app.ps.conn {
             Conn::Usb => {
                 ui.horizontal(|ui| {
-                    if ui.button("⟳ Scan").clicked() || app.ps.usb_devices.is_empty() && app.ps.device_info.is_empty() {
+                    if ui.button(crate::i18n::t("⟳ Scan")).clicked() || app.ps.usb_devices.is_empty() && app.ps.device_info.is_empty() {
                         let mut all = device::list_winusb();
                         all.extend(device::list_usb());
                         all.extend(device::list_nusb()); // cross-platform (Linux/macOS/Windows)
@@ -2558,7 +2556,7 @@ fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                         all.sort_by_key(|d| (!d.path.to_lowercase().contains("0b4d"), !d.winusb));
                         app.ps.usb_devices = all;
                         app.ps.usb_idx = 0;
-                        app.ps.device_info = format!("{} USB device(s) found", app.ps.usb_devices.len());
+                        app.ps.device_info = crate::i18n::tf("{} USB device(s) found", &[&(app.ps.usb_devices.len())]);
                     }
                 });
                 ui.add(egui::Label::new(&app.ps.device_info).wrap());
@@ -2577,30 +2575,30 @@ fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                     app.ps.tcp_addr = app.prefs.last_tcp_address.clone();
                 }
                 ui.horizontal(|ui| {
-                    ui.label("Address");
-                    ui.text_edit_singleline(&mut app.ps.tcp_addr).on_hover_text("host:port, e.g. 192.168.1.60:9100. With no port, 9100");
+                    ui.label(crate::i18n::t("Address"));
+                    ui.text_edit_singleline(&mut app.ps.tcp_addr).on_hover_text(crate::i18n::t("host:port, e.g. 192.168.1.60:9100. With no port, 9100"));
                 });
-                ui.small("For a USB cutter plugged into a CutCraft Wi-Fi gateway, use the gateway's address, e.g. cutgw.local.");
+                ui.small(crate::i18n::t("For a USB cutter plugged into a CutCraft Wi-Fi gateway, use the gateway's address, e.g. cutgw.local."));
             }
             Conn::File => {
-                ui.small("Writes the GPGL stream to a file instead of a device.");
+                ui.small(crate::i18n::t("Writes the GPGL stream to a file instead of a device."));
             }
         }
-        if app.ps.conn != Conn::File && ui.button("Query status & firmware").clicked() {
+        if app.ps.conn != Conn::File && ui.button(crate::i18n::t("Query status & firmware")).clicked() {
             match open_transport(app) {
                 Ok(Some(mut t)) => {
                     let st = device::query_status(t.as_mut()).map(|s| format!("{s:?}")).unwrap_or_else(|e| e.to_string());
                     let fw = device::query_firmware(t.as_mut()).unwrap_or_else(|e| e.to_string());
-                    app.ps.device_info = format!("Status: {st} · Firmware: {fw}");
+                    app.ps.device_info = crate::i18n::tf("Status: {} · Firmware: {}", &[&st, &fw]);
                 }
                 Ok(None) => {}
-                Err(e) => app.ps.device_info = format!("Error: {e}"),
+                Err(e) => app.ps.device_info = crate::i18n::tf("Error: {}", &[&e]),
             }
         }
     }
 
     ui.separator();
-    if ui.button("Go to Send ▸").on_hover_text("Choose what each group does and send the job").clicked() {
+    if ui.button(crate::i18n::t("Go to Send ▸")).on_hover_text(crate::i18n::t("Choose what each group does and send the job")).clicked() {
         app.panel = Panel::Send;
     }
     None
@@ -2609,16 +2607,16 @@ fn machine_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
 // ------------------------------------------------------------------ send
 
 fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
-    ui.heading("Send to cutter");
+    ui.heading(crate::i18n::t("Send to cutter"));
     machine_line(app, ui);
     let mut act = None;
     // ---- grouping mode
     let mut mode = app.plan.mode;
     ui.horizontal(|ui| {
-        ui.selectable_value(&mut mode, GroupMode::Simple, "Simple");
-        ui.selectable_value(&mut mode, GroupMode::ByColor, "By line colour");
-        ui.selectable_value(&mut mode, GroupMode::ByFill, "By fill colour");
-        ui.selectable_value(&mut mode, GroupMode::ByLayer, "By layer");
+        ui.selectable_value(&mut mode, GroupMode::Simple, crate::i18n::t("Simple"));
+        ui.selectable_value(&mut mode, GroupMode::ByColor, crate::i18n::t("By line colour"));
+        ui.selectable_value(&mut mode, GroupMode::ByFill, crate::i18n::t("By fill colour"));
+        ui.selectable_value(&mut mode, GroupMode::ByLayer, crate::i18n::t("By layer"));
     });
     app.plan.mode = mode;
     cutjob::sync_plan(&mut app.plan, app.doc.page());
@@ -2634,7 +2632,7 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     for (gi, g) in app.plan.groups.iter_mut().enumerate() {
         egui::Frame::group(ui.style()).show(ui, |ui| {
             ui.horizontal(|ui| {
-                changed |= ui.checkbox(&mut g.enabled, RichText::new(&g.label).strong()).changed();
+                changed |= ui.checkbox(&mut g.enabled, RichText::new(crate::i18n::tr(&g.label)).strong()).changed();
                 if let Some(c) = Rgba::from_hex(&g.key) {
                     let (rect, _) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
                     ui.painter().rect_filled(rect, 2.0, c32(c));
@@ -2644,10 +2642,10 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 return;
             }
             egui::Grid::new(("grp", gi)).num_columns(2).show(ui, |ui| {
-                ui.label("Material");
-                egui::ComboBox::from_id_salt(("mat", gi)).selected_text(&g.material).width(180.0).show_ui(ui, |ui| {
+                ui.label(crate::i18n::t("Material"));
+                egui::ComboBox::from_id_salt(("mat", gi)).selected_text(crate::i18n::tr(&g.material)).width(180.0).show_ui(ui, |ui| {
                     for mat in &mats {
-                        if ui.selectable_label(g.material == mat.name, format!("{}  ({})", mat.name, mat.category)).clicked() {
+                        if ui.selectable_label(g.material == mat.name, format!("{}  ({})", crate::i18n::tr(&mat.name), crate::i18n::tr(&mat.category))).clicked() {
                             g.material = mat.name.clone();
                             g.settings = mat.settings.clone();
                             // iron-on is cut from the back: mirror it
@@ -2657,33 +2655,33 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                     }
                 });
                 ui.end_row();
-                ui.label("Action");
-                egui::ComboBox::from_id_salt(("act", gi)).selected_text(g.action.label()).show_ui(ui, |ui| {
+                ui.label(crate::i18n::t("Action"));
+                egui::ComboBox::from_id_salt(("act", gi)).selected_text(crate::i18n::t(g.action.label())).show_ui(ui, |ui| {
                     for a in CutAction::ALL {
-                        changed |= ui.selectable_value(&mut g.action, a, a.label()).changed();
+                        changed |= ui.selectable_value(&mut g.action, a, crate::i18n::t(a.label())).changed();
                     }
                 });
                 ui.end_row();
-                ui.label("Tool");
-                egui::ComboBox::from_id_salt(("tool", gi)).selected_text(g.settings.tool.label()).show_ui(ui, |ui| {
+                ui.label(crate::i18n::t("Tool"));
+                egui::ComboBox::from_id_salt(("tool", gi)).selected_text(crate::i18n::t(g.settings.tool.label())).show_ui(ui, |ui| {
                     for t in CutTool::ALL {
                         if tool_offered(cricut, t) {
-                            changed |= ui.selectable_value(&mut g.settings.tool, t, t.label()).changed();
+                            changed |= ui.selectable_value(&mut g.settings.tool, t, crate::i18n::t(t.label())).changed();
                         }
                     }
                 });
                 ui.end_row();
-                ui.label("Mirror");
+                ui.label(crate::i18n::t("Mirror"));
                 changed |= ui
-                    .checkbox(&mut g.mirror, "Cut mirror-image")
-                    .on_hover_text("For iron-on / heat-transfer vinyl and infusible ink, which are cut from the back (ticked automatically for those materials)")
+                    .checkbox(&mut g.mirror, crate::i18n::t("Cut mirror-image"))
+                    .on_hover_text(crate::i18n::t("For iron-on / heat-transfer vinyl and infusible ink, which are cut from the back (ticked automatically for those materials)"))
                     .changed();
                 ui.end_row();
                 if brother {
                     return;
                 }
                 if m.tool_slots > 1 && !maker3 {
-                    ui.label("Carriage");
+                    ui.label(crate::i18n::t("Carriage"));
                     ui.horizontal(|ui| {
                         changed |= ui.radio_value(&mut g.slot, 1, "1").changed();
                         changed |= ui.radio_value(&mut g.slot, 2, "2").changed();
@@ -2692,22 +2690,22 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 }
                 // the Maker 3's depth and speed are per-tool settings, in its own section
                 if !maker3 {
-                    ui.label("Force");
+                    ui.label(crate::i18n::t("Force"));
                     changed |= ui.add(egui::Slider::new(&mut g.settings.force, 1..=m.max_force)).changed();
                     ui.end_row();
-                    ui.label("Speed");
+                    ui.label(crate::i18n::t("Speed"));
                     changed |= ui.add(egui::Slider::new(&mut g.settings.speed, 1..=10)).changed();
                     ui.end_row();
                 }
                 if g.settings.tool.is_blade() && !maker3 {
-                    ui.label("Blade depth");
+                    ui.label(crate::i18n::t("Blade depth"));
                     changed |= ui.add(egui::Slider::new(&mut g.settings.depth, 0..=10)).changed();
                     ui.end_row();
                 }
-                ui.label("Passes");
+                ui.label(crate::i18n::t("Passes"));
                 changed |= ui.add(egui::Slider::new(&mut g.settings.passes, 1..=10)).changed();
                 ui.end_row();
-                ui.label("Overcut (mm)");
+                ui.label(crate::i18n::t("Overcut (mm)"));
                 changed |= ui.add(DragValue::new(&mut g.settings.overcut).range(0.0..=5.0).speed(0.05)).changed();
                 ui.end_row();
             });
@@ -2715,31 +2713,31 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 return;
             }
             changed |= ui
-                .checkbox(&mut g.settings.blade_compensation, "Software blade-offset compensation")
-                .on_hover_text("Most machines compensate in firmware; enable only for generic plotters")
+                .checkbox(&mut g.settings.blade_compensation, crate::i18n::t("Software blade-offset compensation"))
+                .on_hover_text(crate::i18n::t("Most machines compensate in firmware; enable only for generic plotters"))
                 .changed();
         });
     }
     if !brother {
         ui.horizontal(|ui| {
-            ui.label("Copies");
+            ui.label(crate::i18n::t("Copies"));
             changed |= ui.add(DragValue::new(&mut app.plan.copies).range(1..=100)).changed();
-            changed |= ui.checkbox(&mut app.plan.clip_to_page, "Only cut inside media").changed();
+            changed |= ui.checkbox(&mut app.plan.clip_to_page, crate::i18n::t("Only cut inside media")).changed();
         });
         if !grbl {
-            ui.checkbox(&mut app.ps.feed_after, "Feed media out when done");
-            ui.checkbox(&mut app.prefs.track_enhancing, "Track enhancing");
+            ui.checkbox(&mut app.ps.feed_after, crate::i18n::t("Feed media out when done"));
+            ui.checkbox(&mut app.prefs.track_enhancing, crate::i18n::t("Track enhancing"));
         }
     }
-    if ui.button("Save current settings as a material…").clicked() {
+    if ui.button(crate::i18n::t("Save current settings as a material…")).clicked() {
         if let Some(g) = app.plan.groups.first() {
-            let mut mat = materials::Material { name: format!("{} (custom)", g.material), category: "User".into(), settings: g.settings.clone(), user: true };
+            let mut mat = materials::Material { name: crate::i18n::tf("{} (custom)", &[&g.material]), category: "User".into(), settings: g.settings.clone(), user: true };
             let mut i = 2;
             while mats.iter().any(|x| x.name == mat.name) {
-                mat.name = format!("{} (custom {i})", g.material);
+                mat.name = crate::i18n::tf("{} (custom {})", &[&g.material, &i]);
                 i += 1;
             }
-            app.status = format!("Saved material “{}”", mat.name);
+            app.status = crate::i18n::tf("Saved material “{}”", &[&mat.name]);
             app.prefs.user_materials.push(mat);
             let _ = app.prefs.save();
         }
@@ -2753,27 +2751,20 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
     if let Some(job) = &app.cs.preview_job {
         let st = job.stats();
         let n: usize = job.passes.iter().map(|p| p.paths.len()).sum();
-        ui.label(format!(
-            "{} paths · cut {:.2} m · travel {:.2} m · ≈ {}:{:02} min",
-            n,
-            st.cut_mm / 1000.0,
-            st.travel_mm / 1000.0,
-            (st.seconds / 60.0) as u64,
-            (st.seconds % 60.0) as u64
-        ));
-        egui::CollapsingHeader::new("Cost estimate").show(ui, |ui| {
+        ui.label(crate::i18n::tf("{} paths · cut {} m · travel {} m · ≈ {}:{} min", &[&n, &format!("{:.2}", st.cut_mm / 1000.0), &format!("{:.2}", st.travel_mm / 1000.0), &((st.seconds / 60.0) as u64), &format!("{:02}", (st.seconds % 60.0) as u64)]));
+        egui::CollapsingHeader::new(crate::i18n::t("Cost estimate")).show(ui, |ui| {
             let c = &mut app.ps.x.cost;
             egui::Grid::new("cost").num_columns(2).show(ui, |ui| {
-                ui.label("Material $/m²");
+                ui.label(crate::i18n::t("Material $/m²"));
                 ui.add(egui::DragValue::new(&mut c.material_price_per_m2).speed(0.5).range(0.0..=1e5).prefix("$"));
                 ui.end_row();
-                ui.label("Labour $/hour");
+                ui.label(crate::i18n::t("Labour $/hour"));
                 ui.add(egui::DragValue::new(&mut c.labor_per_hour).speed(0.5).range(0.0..=1e5).prefix("$"));
                 ui.end_row();
-                ui.label("Pieces");
+                ui.label(crate::i18n::t("Pieces"));
                 ui.add(egui::DragValue::new(&mut c.pieces).range(1..=100000));
                 ui.end_row();
-                ui.label("Waste %");
+                ui.label(crate::i18n::t("Waste %"));
                 let mut pct = (c.waste_factor - 1.0) * 100.0;
                 if ui.add(egui::DragValue::new(&mut pct).speed(1.0).range(0.0..=200.0).suffix("%")).changed() {
                     c.waste_factor = 1.0 + pct / 100.0;
@@ -2781,13 +2772,13 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
                 ui.end_row();
             });
             let e = job.estimate(&app.ps.x.cost);
-            ui.label(format!("Material used: {:.0} cm²  ({:.3} m²)", e.used_area_mm2 / 100.0, e.used_area_mm2 / 1e6));
-            ui.label(format!("Material ${:.2}  ·  Labour ${:.2}", e.material_cost, e.labor_cost));
-            ui.strong(format!("Total ${:.2}   ·   ${:.2} / piece", e.total, e.per_piece));
+            ui.label(crate::i18n::tf("Material used: {} cm²  ({} m²)", &[&format!("{:.0}", e.used_area_mm2 / 100.0), &format!("{:.3}", e.used_area_mm2 / 1e6)]));
+            ui.label(crate::i18n::tf("Material ${}  ·  Labour ${}", &[&format!("{:.2}", e.material_cost), &format!("{:.2}", e.labor_cost)]));
+            ui.strong(crate::i18n::tf("Total ${}   ·   ${} / piece", &[&format!("{:.2}", e.total), &format!("{:.2}", e.per_piece)]));
         });
     }
     ui.horizontal(|ui| {
-        if ui.button(if app.cs.preview_playing { "⏸ Pause preview" } else { "▶ Preview cut order" }).clicked() {
+        if ui.button(if app.cs.preview_playing { crate::i18n::t("⏸ Pause preview") } else { crate::i18n::t("▶ Preview cut order") }).clicked() {
             if app.cs.preview_t >= 1.0 {
                 app.cs.preview_t = 0.0;
             }
@@ -2805,30 +2796,30 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         app.status = prog.message.clone();
     }
     ui.horizontal(|ui| {
-        let label = if brother { "✂ Send to ScanNCut" } else { "✂ Send" };
+        let label = if brother { crate::i18n::t("✂ Send to ScanNCut") } else { crate::i18n::t("✂ Send") };
         let send = ui.add_enabled(!app.sending, egui::Button::new(RichText::new(label).strong().size(16.0)));
-        if send.on_hover_text(if brother { "Send the job to the ScanNCut over USB - put the machine on its home screen first" } else { "Send the job to the cutter" }).clicked() {
+        if send.on_hover_text(if brother { crate::i18n::t("Send the job to the ScanNCut over USB - put the machine on its home screen first") } else { crate::i18n::t("Send the job to the cutter") }).clicked() {
             start_send(app, false);
         }
-        if ui.add_enabled(!app.sending, egui::Button::new("Test cut")).on_hover_text(if brother { "Sends a small square-with-triangle test cut to the ScanNCut" } else { "Cuts a small square-with-triangle at the origin" }).clicked() {
+        if ui.add_enabled(!app.sending, egui::Button::new(crate::i18n::t("Test cut"))).on_hover_text(if brother { crate::i18n::t("Sends a small square-with-triangle test cut to the ScanNCut") } else { crate::i18n::t("Cuts a small square-with-triangle at the origin") }).clicked() {
             start_send(app, true);
         }
-        if brother && ui.add_enabled(!app.sending, egui::Button::new("💾 Save .fcm…")).on_hover_text("Save the job as a Brother ScanNCut file for CanvasWorkspace or a USB stick").clicked() {
+        if brother && ui.add_enabled(!app.sending, egui::Button::new(crate::i18n::t("💾 Save .fcm…"))).on_hover_text(crate::i18n::t("Save the job as a Brother ScanNCut file for CanvasWorkspace or a USB stick")).clicked() {
             let (page, plan) = (app.doc.page().clone(), app.plan.clone());
             app.save_fcm(&page, &plan, "design.fcm");
         }
         if grbl && app.sending {
             if let Some(link) = app.ps.x.grbl.as_ref() {
-                if ui.button("⏸ Pause").on_hover_text("Slows to a stop part-way along the line. The tool stays where it is.").clicked() {
+                if ui.button(crate::i18n::t("⏸ Pause")).on_hover_text(crate::i18n::t("Slows to a stop part-way along the line. The tool stays where it is.")).clicked() {
                     link.realtime(cutcraft_core::grbl::FEED_HOLD);
                 }
-                if ui.button("▶ Resume").on_hover_text("Carries on from where it paused").clicked() {
+                if ui.button(crate::i18n::t("▶ Resume")).on_hover_text(crate::i18n::t("Carries on from where it paused")).clicked() {
                     link.realtime(cutcraft_core::grbl::RESUME);
                 }
             }
         }
-        let cancel = ui.add_enabled(app.sending, egui::Button::new("Cancel"));
-        let cancel = if maker3 { cancel.on_hover_text("Stops every motor at once and clears the queue. Home the machine afterwards. To carry on later, use Pause instead.") } else { cancel };
+        let cancel = ui.add_enabled(app.sending, egui::Button::new(crate::i18n::t("Cancel")));
+        let cancel = if maker3 { cancel.on_hover_text(crate::i18n::t("Stops every motor at once and clears the queue. Home the machine afterwards. To carry on later, use Pause instead.")) } else { cancel };
         if cancel.clicked() {
             app.cancel.store(true, Ordering::Relaxed);
         }
@@ -2842,25 +2833,25 @@ fn send_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         }
     }
     if brother {
-        ui.small("Connect the ScanNCut by USB and put it on its home screen, then Send. Do a test cut on scrap before cutting good material.");
+        ui.small(crate::i18n::t("Connect the ScanNCut by USB and put it on its home screen, then Send. Do a test cut on scrap before cutting good material."));
     } else {
         ui.horizontal(|ui| {
-            if grbl && ui.button("Export G-code…").on_hover_text("Save this job as G-code (.nc) for another sender").clicked() {
+            if grbl && ui.button(crate::i18n::t("Export G-code…")).on_hover_text(crate::i18n::t("Save this job as G-code (.nc) for another sender")).clicked() {
                 act = Some(Action::ExportGrbl);
             }
-            if ui.button("Export GPGL…").clicked() {
+            if ui.button(crate::i18n::t("Export GPGL…")).clicked() {
                 act = Some(Action::ExportGpgl);
             }
-            if ui.button("Export PLT…").clicked() {
+            if ui.button(crate::i18n::t("Export PLT…")).clicked() {
                 act = Some(Action::ExportPlt);
             }
         });
         ui.small(if maker3 {
-            "⚠ Frame the job and do a Test cut on scrap first. Only paper has been tried on this machine so far, and the blade's trailing tip isn't compensated, so small shapes and corners will be slightly off."
+            crate::i18n::t("⚠ Frame the job and do a Test cut on scrap first. Only paper has been tried on this machine so far, and the blade's trailing tip isn't compensated, so small shapes and corners will be slightly off.")
         } else if grbl {
-            "⚠ Check the origin and Frame the job before cutting, keep a hand near the machine's stop, and never leave a laser running unattended."
+            crate::i18n::t("⚠ Check the origin and Frame the job before cutting, keep a hand near the machine's stop, and never leave a laser running unattended.")
         } else {
-            "⚠ The cutter command set follows public GPGL documentation. Do a test cut on scrap before cutting good material."
+            crate::i18n::t("⚠ The cutter command set follows public GPGL documentation. Do a test cut on scrap before cutting good material.")
         });
     }
     act
@@ -2966,7 +2957,7 @@ fn start_send(app: &mut App, test: bool) {
 /// Sends a ready cut job to the connected cutter (USB, network or Bluetooth).
 pub fn send_job(app: &mut App, job: cutjob::CutJob, test: bool) {
     if job.is_empty() {
-        app.status = "Nothing to cut - give shapes a cut style and enable a group".into();
+        app.status = crate::i18n::t("Nothing to cut - give shapes a cut style and enable a group").into();
         return;
     }
     // the Maker 3 changes holders itself; only a swap within a holder pauses
@@ -2980,7 +2971,7 @@ pub fn send_job(app: &mut App, job: cutjob::CutJob, test: bool) {
     let (first, last) = crate::wizards::queue_tool_changes(app, job);
     send_part(app, first, test, last);
     if !last {
-        app.status = format!("{} - you'll be asked to change tools between parts", app.status);
+        app.status = crate::i18n::tf("{} - you'll be asked to change tools between parts", &[&app.status]);
     }
 }
 
@@ -3045,9 +3036,9 @@ pub fn send_part(app: &mut App, mut job: cutjob::CutJob, test: bool, last: bool)
                     Payload::Raw(b) => device::spawn_send_lazy(open, b, app.progress.clone(), app.cancel.clone()),
                     Payload::Staged(s) => device::spawn_send_staged_lazy(open, s, app.progress.clone(), app.cancel.clone()),
                 };
-                app.status = "Connecting over Bluetooth…".into();
+                app.status = crate::i18n::t("Connecting over Bluetooth…").into();
             }
-            Err(e) => app.status = format!("Bluetooth: {e}"),
+            Err(e) => app.status = crate::i18n::tf("Bluetooth: {}", &[&e]),
         }
         return;
     }
@@ -3063,7 +3054,7 @@ pub fn send_part(app: &mut App, mut job: cutjob::CutJob, test: bool, last: bool)
             app.status = if test { "Test cut started".into() } else { "Sending job…".into() };
         }
         Ok(None) => {}
-        Err(e) => app.status = format!("Connection failed: {e}"),
+        Err(e) => app.status = crate::i18n::tf("Connection failed: {}", &[&e]),
     }
 }
 
@@ -3097,38 +3088,46 @@ fn test_cut_doc(app: &App) -> (cutcraft_core::doc::Document, cutjob::JobPlan) {
 // ------------------------------------------------------------------ preferences
 
 fn prefs_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
-    ui.heading("Preferences");
+    ui.heading(crate::i18n::t("Preferences"));
     let before = app.prefs.clone();
     ui.horizontal(|ui| {
-        ui.label("Units");
-        ui.radio_value(&mut app.prefs.units, Units::Mm, "Millimetres");
-        ui.radio_value(&mut app.prefs.units, Units::Inch, "Inches");
+        ui.label(crate::i18n::t("Language"));
+        let cur = crate::i18n::current();
+        let shown = if cur.code == "en" { cur.native.to_string() } else { format!("{} ({})", cur.native, cur.english) };
+        egui::ComboBox::from_id_salt("language").selected_text(shown).show_ui(ui, |ui| {
+            language_list(app, ui);
+        });
     });
-    if ui.checkbox(&mut app.prefs.dark_mode, "Dark theme").changed() {
+    ui.horizontal(|ui| {
+        ui.label(crate::i18n::t("Units"));
+        ui.radio_value(&mut app.prefs.units, Units::Mm, crate::i18n::t("Millimetres"));
+        ui.radio_value(&mut app.prefs.units, Units::Inch, crate::i18n::t("Inches"));
+    });
+    if ui.checkbox(&mut app.prefs.dark_mode, crate::i18n::t("Dark theme")).changed() {
         crate::chrome::apply_theme(ui.ctx(), app.prefs.dark_mode);
     }
-    ui.checkbox(&mut app.prefs.show_rulers, "Show rulers");
+    ui.checkbox(&mut app.prefs.show_rulers, crate::i18n::t("Show rulers"));
     egui::Grid::new("prefs").num_columns(2).show(ui, |ui| {
-        ui.label("Nudge distance");
+        ui.label(crate::i18n::t("Nudge distance"));
         ui.add(DragValue::new(&mut app.prefs.nudge_mm).suffix(" mm").range(0.01..=50.0).speed(0.1));
         ui.end_row();
-        ui.label("Paste / duplicate offset");
+        ui.label(crate::i18n::t("Paste / duplicate offset"));
         ui.add(DragValue::new(&mut app.prefs.paste_offset_mm).suffix(" mm").range(0.0..=50.0).speed(0.1));
         ui.end_row();
-        ui.label("Back up unsaved work every");
+        ui.label(crate::i18n::t("Back up unsaved work every"));
         ui.add(DragValue::new(&mut app.prefs.autosave_minutes).suffix(" min").range(0..=120))
-            .on_hover_text("For crash recovery: if CutCraft closes unexpectedly, the backup is offered next time it starts. 0 = off.");
+            .on_hover_text(crate::i18n::t("For crash recovery: if CutCraft closes unexpectedly, the backup is offered next time it starts. 0 = off."));
         ui.end_row();
-        ui.label("Default font");
+        ui.label(crate::i18n::t("Default font"));
         ui.text_edit_singleline(&mut app.prefs.default_font);
         ui.end_row();
-        ui.label("Default text size");
+        ui.label(crate::i18n::t("Default text size"));
         ui.add(DragValue::new(&mut app.prefs.default_text_size).suffix(" mm").range(1.0..=500.0));
         ui.end_row();
     });
     if !app.prefs.user_materials.is_empty() {
         ui.separator();
-        ui.heading("My materials");
+        ui.heading(crate::i18n::t("My materials"));
         let mut remove = None;
         for (i, m) in app.prefs.user_materials.iter_mut().enumerate() {
             ui.horizontal(|ui| {
@@ -3146,6 +3145,29 @@ fn prefs_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
         let _ = app.prefs.save();
     }
     ui.separator();
-    ui.small(format!("Settings folder: {}", cutcraft_core::prefs::config_dir().display()));
+    ui.small(crate::i18n::tf("Settings folder: {}", &[&(cutcraft_core::prefs::config_dir().display())]));
     None
+}
+
+/// The languages to choose from, each in its own name. True when one was chosen.
+pub fn language_list(app: &mut App, ui: &mut Ui) -> bool {
+    // the list shows each language in its own script: load those fonts the first time
+    if !app.ps.fonts_all_scripts {
+        app.ps.fonts_all_scripts = true;
+        crate::app::install_fonts(ui.ctx(), true);
+    }
+    let cur = crate::i18n::current().code;
+    let mut chosen = false;
+    egui::ScrollArea::vertical().max_height(420.0).show(ui, |ui| for l in crate::i18n::LANGUAGES {
+        let text = if l.code == "en" { l.native.to_string() } else { format!("{}  ({})", l.native, l.english) };
+        if ui.selectable_label(l.code == cur, text).clicked() && l.code != cur {
+            crate::i18n::set(l.code);
+            app.prefs.language = l.code.to_string();
+            let _ = app.prefs.save();
+            crate::app::install_fonts(ui.ctx(), true);
+            app.status = crate::i18n::t("Language changed. Some messages are still in English.").to_string();
+            chosen = true;
+        }
+    });
+    chosen
 }

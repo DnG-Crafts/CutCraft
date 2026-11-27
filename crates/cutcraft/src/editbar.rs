@@ -66,7 +66,7 @@ pub fn edit_bar(app: &mut App, ui: &mut Ui) {
             let wc = len(ui, &mut w, units, W);
             let pwc = ui.add_sized([58.0, 20.0], DragValue::new(&mut pw).range(1.0..=10000.0).speed(0.5).max_decimals(1).suffix(" %")).changed();
             let lock = if app.ps.keep_aspect { crate::icons::Icon::Lock } else { crate::icons::Icon::Unlocked };
-            let tip = if app.ps.keep_aspect { "Aspect ratio locked - click to unlock" } else { "Aspect ratio free - click to lock" };
+            let tip = if app.ps.keep_aspect { crate::i18n::t("Aspect ratio locked - click to unlock") } else { crate::i18n::t("Aspect ratio free - click to lock") };
             if crate::icons::button(ui, lock, 22.0, app.ps.keep_aspect, true, tip).clicked() {
                 app.ps.keep_aspect = !app.ps.keep_aspect;
             }
@@ -107,7 +107,7 @@ pub fn edit_bar(app: &mut App, ui: &mut Ui) {
                 ops::transform(&mut app.doc, &sel, about(anchor, Affine::rotate(a.to_radians())));
                 app.ps.bar_rot = 0.0;
             }
-            r.on_hover_text("Type an angle and press Enter to rotate the selection about the anchor point");
+            r.on_hover_text(crate::i18n::t("Type an angle and press Enter to rotate the selection about the anchor point"));
         });
 
         // ---- anchor point (3 × 3 dots)
@@ -127,7 +127,7 @@ pub fn edit_bar(app: &mut App, ui: &mut Ui) {
                 let c = if r.hovered() { ink } else { ink.gamma_multiply(0.6) };
                 ui.painter().circle_stroke(cell.center(), 3.0, egui::Stroke::new(1.0, c));
             }
-            if r.on_hover_text("X/Y, resizing and rotation use this point of the selection").clicked() {
+            if r.on_hover_text(crate::i18n::t("X/Y, resizing and rotation use this point of the selection")).clicked() {
                 app.prefs.anchor = i;
             }
         }
@@ -152,22 +152,22 @@ pub fn edit_bar(app: &mut App, ui: &mut Ui) {
 
 fn image_tool_bar(app: &mut App, ui: &mut Ui) {
     let m = &mut app.ps.image_mode;
-    ui.selectable_value(m, ImageMode::Erase, "Erase").on_hover_text("Brush parts of the picture away");
-    ui.selectable_value(m, ImageMode::Restore, "Restore").on_hover_text("Brush erased parts back");
-    ui.selectable_value(m, ImageMode::SelectErase, "Select & erase").on_hover_text("Click an area of one colour to clear it (e.g. a white background)");
-    ui.selectable_value(m, ImageMode::Crop, "Crop").on_hover_text("Drag a box over the picture to keep only that part");
+    ui.selectable_value(m, ImageMode::Erase, crate::i18n::t("Erase")).on_hover_text(crate::i18n::t("Brush parts of the picture away"));
+    ui.selectable_value(m, ImageMode::Restore, crate::i18n::t("Restore")).on_hover_text(crate::i18n::t("Brush erased parts back"));
+    ui.selectable_value(m, ImageMode::SelectErase, crate::i18n::t("Select & erase")).on_hover_text(crate::i18n::t("Click an area of one colour to clear it (e.g. a white background)"));
+    ui.selectable_value(m, ImageMode::Crop, crate::i18n::t("Crop")).on_hover_text(crate::i18n::t("Drag a box over the picture to keep only that part"));
     match app.ps.image_mode {
         ImageMode::Erase | ImageMode::Restore => {
-            ui.label("Size");
+            ui.label(crate::i18n::t("Size"));
             len(ui, &mut app.ps.eraser_radius, app.prefs.units, 72.0);
         }
         ImageMode::SelectErase => {
-            ui.label("Tolerance");
-            ui.add(egui::Slider::new(&mut app.ps.select_tolerance, 0.0..=100.0).show_value(true)).on_hover_text("How different a colour may be and still be cleared");
-            ui.checkbox(&mut app.ps.select_everywhere, "Everywhere").on_hover_text("Clear that colour across the whole picture, not just the area you click");
+            ui.label(crate::i18n::t("Tolerance"));
+            ui.add(egui::Slider::new(&mut app.ps.select_tolerance, 0.0..=100.0).show_value(true)).on_hover_text(crate::i18n::t("How different a colour may be and still be cleared"));
+            ui.checkbox(&mut app.ps.select_everywhere, crate::i18n::t("Everywhere")).on_hover_text(crate::i18n::t("Clear that colour across the whole picture, not just the area you click"));
         }
         ImageMode::Crop => {
-            ui.weak("drag a box over the picture");
+            ui.weak(crate::i18n::t("drag a box over the picture"));
         }
     }
 }
@@ -185,12 +185,12 @@ fn text_settings(app: &mut App, ui: &mut Ui, id: cutcraft_core::doc::ShapeId, no
     ui.toggle_value(&mut d.bold, RichText::new("B").strong());
     ui.toggle_value(&mut d.italic, RichText::new("I").italics());
     if d.family != cutcraft_core::singleline::FAMILY {
-        ui.toggle_value(&mut d.weld, "Weld").on_hover_text("Fuse overlapping letters into one outline");
+        ui.toggle_value(&mut d.weld, crate::i18n::t("Weld")).on_hover_text(crate::i18n::t("Fuse overlapping letters into one outline"));
     }
     if d.on_path.is_none() && !d.vertical {
-        ui.label("Curve");
+        ui.label(crate::i18n::t("Curve"));
         ui.add_sized([62.0, 20.0], DragValue::new(&mut d.curve).range(-360.0..=360.0).speed(1.0).max_decimals(0).suffix("°"))
-            .on_hover_text("Bend the text round a circle (positive arches up, negative curves down)");
+            .on_hover_text(crate::i18n::t("Bend the text round a circle (positive arches up, negative curves down)"));
     }
     if d != before {
         app.checkpoint_merged("Text", now);

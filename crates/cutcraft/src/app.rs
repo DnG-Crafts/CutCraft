@@ -239,7 +239,9 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let prefs = Prefs::load();
-        install_symbol_fonts(&cc.egui_ctx);
+        // CUTCRAFT_LANG=de (say) tries a language without changing the saved one
+        crate::i18n::set(&std::env::var("CUTCRAFT_LANG").unwrap_or_else(|_| prefs.language.clone()));
+        install_fonts(&cc.egui_ctx, false);
         crate::chrome::apply_theme(&cc.egui_ctx, prefs.dark_mode);
         let fonts = FontLibrary::new();
         let fontdb = Arc::new(fonts.database().clone());
@@ -271,7 +273,7 @@ impl App {
             prefs,
             panel: Panel::Page,
             ps,
-            status: "Welcome to CutCraft".into(),
+            status: crate::i18n::t("Welcome to CutCraft").into(),
             cache: RenderCache::default(),
             textures: Default::default(),
             gpu: crate::gpu::Gpu::new(cc),
@@ -478,9 +480,9 @@ impl App {
                     self.view.fit_requested = true;
                     self.prefs.add_recent(&p.to_string_lossy());
                     let _ = self.prefs.save();
-                    self.status = format!("Opened {}", p.display());
+                    self.status = crate::i18n::tf("Opened {}", &[&(p.display())]);
                 }
-                Err(e) => self.status = format!("Open failed: {e}"),
+                Err(e) => self.status = crate::i18n::tf("Open failed: {}", &[&e]),
             },
             _ => self.import_path(p),
         }
@@ -506,14 +508,14 @@ impl App {
                     }
                 }
                 let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                self.status = format!("Imported {} shape(s) from {name}", ids.len());
+                self.status = crate::i18n::tf("Imported {} shape(s) from {}", &[&(ids.len()), &name]);
                 if !notes.is_empty() {
-                    self.status += &format!(" - note: {}", notes.join("; "));
+                    self.status += &crate::i18n::tf(" - note: {}", &[&(notes.join("; "))]);
                 }
                 self.sel = ids;
             }
-            Ok((_, notes)) => self.status = if notes.is_empty() { "Nothing to import".into() } else { format!("Nothing to import - {}", notes.join("; ")) },
-            Err(e) => self.status = format!("Import failed: {e}"),
+            Ok((_, notes)) => self.status = if notes.is_empty() { "Nothing to import".into() } else { crate::i18n::tf("Nothing to import - {}", &[&(notes.join("; "))]) },
+            Err(e) => self.status = crate::i18n::tf("Import failed: {}", &[&e]),
         }
     }
 
@@ -530,9 +532,9 @@ impl App {
                     self.dirty = false;
                     self.prefs.add_recent(&p.to_string_lossy());
                     let _ = self.prefs.save();
-                    self.status = format!("Saved {}", p.display());
+                    self.status = crate::i18n::tf("Saved {}", &[&(p.display())]);
                 }
-                Err(e) => self.status = format!("Save failed: {e}"),
+                Err(e) => self.status = crate::i18n::tf("Save failed: {}", &[&e]),
             }
         }
     }
@@ -540,8 +542,8 @@ impl App {
     fn export_text(&mut self, ext: &str, label: &str, content: String) {
         if let Some(p) = rfd::FileDialog::new().add_filter(label, &[ext]).set_file_name(format!("design.{ext}")).save_file() {
             self.status = match std::fs::write(&p, content) {
-                Ok(()) => format!("Exported {}", p.display()),
-                Err(e) => format!("Export failed: {e}"),
+                Ok(()) => crate::i18n::tf("Exported {}", &[&(p.display())]),
+                Err(e) => crate::i18n::tf("Export failed: {}", &[&e]),
             };
         }
     }
@@ -556,7 +558,7 @@ impl App {
         }
         let job = cutjob::generate(self.doc.page(), &self.plan);
         if job.is_empty() {
-            self.status = "Nothing to cut".into();
+            self.status = crate::i18n::t("Nothing to cut").into();
             return;
         }
         let h = self.doc.page().height;
@@ -582,8 +584,8 @@ impl App {
                 let bytes = cutcraft_core::gpgl::encode(&job, &crate::panels::job_options(self));
                 if let Some(p) = rfd::FileDialog::new().add_filter("GPGL", &["gpgl"]).set_file_name("job.gpgl").save_file() {
                     self.status = match std::fs::write(&p, bytes) {
-                        Ok(()) => format!("Exported {}", p.display()),
-                        Err(e) => format!("Export failed: {e}"),
+                        Ok(()) => crate::i18n::tf("Exported {}", &[&(p.display())]),
+                        Err(e) => crate::i18n::tf("Export failed: {}", &[&e]),
                     };
                 }
             }
@@ -603,7 +605,7 @@ impl App {
             })
             .collect();
         if texts.is_empty() {
-            self.status = "Select a text first".into();
+            self.status = crate::i18n::t("Select a text first").into();
             return;
         }
         let mut made = vec![];
@@ -630,9 +632,9 @@ impl App {
             self.doc.page_mut().shapes.retain(|s| s.id != id);
         }
         self.status = if made.is_empty() {
-            format!("Nothing to split - the text is a single {}", if letters { "letter" } else { "line" })
+            (if letters { crate::i18n::t("Nothing to split - the text is a single letter") } else { crate::i18n::t("Nothing to split - the text is a single line") }).to_string()
         } else {
-            format!("{} {} - each is its own text now", made.len(), if letters { "letters" } else { "lines" })
+            if letters { crate::i18n::tf("{} letters - each is its own text now", &[&made.len()]) } else { crate::i18n::tf("{} lines - each is its own text now", &[&made.len()]) }
         };
         if !made.is_empty() {
             self.sel = made;
@@ -653,13 +655,7 @@ impl App {
         let Some(p) = rfd::FileDialog::new().add_filter("Brother ScanNCut", &["fcm"]).set_file_name(name).save_file() else { return };
         self.status = match std::fs::write(&p, bytes) {
             Ok(()) => {
-                let mut s = format!(
-                    "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut",
-                    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
-                    summary.pieces,
-                    summary.cut_paths,
-                    summary.draw_paths
-                );
+                let mut s = crate::i18n::tf("Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut", &[&(p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()), &summary.pieces, &summary.cut_paths, &summary.draw_paths]);
                 if summary.outside_cut_area {
                     s += " · note: part of the design is outside the mat's cut area";
                 }
@@ -668,7 +664,7 @@ impl App {
                 }
                 s
             }
-            Err(e) => format!("Couldn't save: {e}"),
+            Err(e) => crate::i18n::tf("Couldn't save: {}", &[&e]),
         };
     }
 
@@ -688,7 +684,7 @@ impl App {
         *self.progress.lock().unwrap() = cutcraft_core::device::Progress::default();
         self.sending = true;
         cutcraft_core::brother_usb::spawn_send(bytes, self.progress.clone(), self.cancel.clone());
-        self.status = "Sending to the ScanNCut…".into();
+        self.status = crate::i18n::t("Sending to the ScanNCut…").into();
     }
 
     // ------------------------------------------------------------ actions
@@ -704,7 +700,7 @@ impl App {
         let gap = self.prefs.paste_offset_mm;
         match a {
             New => {
-                if self.dirty && !confirm("Discard unsaved changes?") {
+                if self.dirty && !confirm(crate::i18n::t("Discard unsaved changes?")) {
                     return;
                 }
                 let machine = self.doc.machine.clone();
@@ -719,7 +715,7 @@ impl App {
                 self.view.fit_requested = true;
             }
             Open => {
-                if self.dirty && !confirm("Discard unsaved changes?") {
+                if self.dirty && !confirm(crate::i18n::t("Discard unsaved changes?")) {
                     return;
                 }
                 if let Some(p) = rfd::FileDialog::new()
@@ -765,8 +761,8 @@ impl App {
             ExportPdf => {
                 if let Some(p) = rfd::FileDialog::new().add_filter("PDF", &["pdf"]).set_file_name("print.pdf").save_file() {
                     self.status = match io::export_print_pdf(self.doc.page(), &p) {
-                        Ok(()) => format!("Print file written: {} - print it at 100% scale", p.display()),
-                        Err(e) => format!("PDF export failed: {e}"),
+                        Ok(()) => crate::i18n::tf("Print file written: {} - print it at 100% scale", &[&(p.display())]),
+                        Err(e) => crate::i18n::tf("PDF export failed: {}", &[&e]),
                     };
                 }
             }
@@ -863,10 +859,10 @@ impl App {
             OpenPrepare => {
                 let view = crate::prepare_ui::PrepareView::new(self, false);
                 if view.prep.mats.is_empty() {
-                    self.status = "Nothing to cut yet - draw or import something, and give it a cut style (Style ▸ Fill & Line)".into();
+                    self.status = crate::i18n::t("Nothing to cut yet - draw or import something, and give it a cut style (Style ▸ Fill & Line)").into();
                 } else {
                     let n = view.prep.mats.len();
-                    self.status = format!("{n} mat{} ready - pick each material, then cut them one at a time", if n == 1 { "" } else { "s" });
+                    self.status = crate::i18n::tf("{} mat(s) ready - pick each material, then cut them one at a time", &[&n]);
                     self.prepare = Some(view);
                 }
             }
@@ -901,14 +897,14 @@ impl App {
             AddPage => {
                 self.checkpoint();
                 let cur = self.doc.page();
-                let mut p = Page::new(&format!("Page {}", self.doc.pages.len() + 1), cur.width, cur.height);
+                let mut p = Page::new(&crate::i18n::tf("Page {}", &[&(self.doc.pages.len() + 1)]), cur.width, cur.height);
                 p.mat = cur.mat;
                 self.doc.pages.push(p);
                 self.doc.active = self.doc.pages.len() - 1;
                 self.sel.clear();
             }
             DeletePage => {
-                if self.doc.pages.len() > 1 && confirm("Delete this page?") {
+                if self.doc.pages.len() > 1 && confirm(crate::i18n::t("Delete this page?")) {
                     self.checkpoint();
                     let a = self.doc.active;
                     self.doc.pages.remove(a);
@@ -925,14 +921,19 @@ impl App {
                     });
                 }
             }
-            ShowPanel(p) => self.panel = p,
+            ShowPanel(p) => {
+                // the side panels are on the design screen: leave Home or Make it to show one
+                self.home = None;
+                self.prepare = None;
+                self.panel = p;
+            }
         }
     }
 
     fn need(&mut self, n: usize, f: impl FnOnce(&mut Document, &[ShapeId]) -> Vec<ShapeId>) {
         let s = self.editable_sel();
         if s.len() < n {
-            self.status = format!("Select at least {n} unlocked shape(s)");
+            self.status = crate::i18n::tf("Select at least {} unlocked shape(s)", &[&n]);
             return;
         }
         self.edit(|d, _| Some(f(d, &s)));
@@ -945,7 +946,7 @@ impl App {
         let (pictures, s): (Vec<ShapeId>, Vec<ShapeId>) = self.editable_sel().into_iter().partition(|id| p.shape(*id).is_some_and(|x| x.is_image()));
         if s.len() < n {
             self.status = if pictures.is_empty() {
-                format!("Select at least {n} unlocked shape(s)")
+                crate::i18n::tf("Select at least {} unlocked shape(s)", &[&n])
             } else {
                 "Pictures can't be welded or combined with shapes - to cut a picture to a shape use Image ▸ Cut with a shape; to cut round a picture use Flatten (print then cut)".into()
             };
@@ -953,14 +954,14 @@ impl App {
         }
         self.edit(|d, _| Some(f(d, &s).into_iter().chain(pictures.iter().copied()).collect()));
         if !pictures.is_empty() {
-            self.status = "Combined the shapes; the picture(s) were left as they are".into();
+            self.status = crate::i18n::t("Combined the shapes; the picture(s) were left as they are").into();
         }
     }
 
     fn copy(&mut self) {
         let p = self.doc.page();
         self.clipboard = p.shapes.iter().filter(|s| self.sel.contains(&s.id)).cloned().collect();
-        self.status = format!("Copied {} shape(s)", self.clipboard.len());
+        self.status = crate::i18n::tf("Copied {} shape(s)", &[&(self.clipboard.len())]);
     }
 
     // ------------------------------------------------------------ menus
@@ -984,11 +985,11 @@ impl App {
             };
         }
         egui::MenuBar::new().ui(ui, |ui| {
-            top!(ui, "File", |ui| {
-                item(ui, "New", "Ctrl+N", New);
-                item(ui, "Home (recent designs)", "", Home);
-                item(ui, "Open…", "Ctrl+O", Open);
-                ui.menu_button("Open recent", |ui| {
+            top!(ui, crate::i18n::t("File"), |ui| {
+                item(ui, crate::i18n::t("New"), "Ctrl+N", New);
+                item(ui, crate::i18n::t("Home (recent designs)"), "", Home);
+                item(ui, crate::i18n::t("Open…"), "Ctrl+O", Open);
+                ui.menu_button(crate::i18n::t("Open recent"), |ui| {
                     for r in self.prefs.recent_files.clone() {
                         if ui.button(&r).clicked() {
                             self.open_path(PathBuf::from(&r));
@@ -996,163 +997,170 @@ impl App {
                         }
                     }
                 });
-                item(ui, "Import / Merge…", "Ctrl+I", Import);
+                item(ui, crate::i18n::t("Import / Merge…"), "Ctrl+I", Import);
                 ui.separator();
-                item(ui, "Save", "Ctrl+S", Save);
-                item(ui, "Save As…", "Ctrl+Shift+S", SaveAs);
-                item(ui, "Print…", "Ctrl+P", Print);
+                item(ui, crate::i18n::t("Save"), "Ctrl+S", Save);
+                item(ui, crate::i18n::t("Save As…"), "Ctrl+Shift+S", SaveAs);
+                item(ui, crate::i18n::t("Print…"), "Ctrl+P", Print);
                 ui.separator();
-                item(ui, "Export SVG…", "", ExportSvg);
-                item(ui, "Export SVG (cut lines only)…", "", ExportSvgCut);
-                item(ui, "Export DXF…", "", ExportDxf);
-                item(ui, "Export G-code…", "", ExportGcode);
-                item(ui, "Export Print & Cut PDF…", "", ExportPdf);
-                item(ui, "Export cut job (GPGL)…", "", ExportGpgl);
-                item(ui, "Export cut job (PLT / HP-GL)…", "", ExportPlt);
-                item(ui, "Export for Brother ScanNCut (.fcm)…", "", ExportFcm);
-                item(ui, "Export cut job (DMPL)…", "", ExportDmpl);
+                item(ui, crate::i18n::t("Export SVG…"), "", ExportSvg);
+                item(ui, crate::i18n::t("Export SVG (cut lines only)…"), "", ExportSvgCut);
+                item(ui, crate::i18n::t("Export DXF…"), "", ExportDxf);
+                item(ui, crate::i18n::t("Export G-code…"), "", ExportGcode);
+                item(ui, crate::i18n::t("Export Print & Cut PDF…"), "", ExportPdf);
+                item(ui, crate::i18n::t("Export cut job (GPGL)…"), "", ExportGpgl);
+                item(ui, crate::i18n::t("Export cut job (PLT / HP-GL)…"), "", ExportPlt);
+                item(ui, crate::i18n::t("Export for Brother ScanNCut (.fcm)…"), "", ExportFcm);
+                item(ui, crate::i18n::t("Export cut job (DMPL)…"), "", ExportDmpl);
                 ui.separator();
-                item(ui, "Preferences…", "", ShowPanel(Panel::Prefs));
-                item(ui, "Quit", "Ctrl+Q", Quit);
+                item(ui, crate::i18n::t("Preferences…"), "", ShowPanel(Panel::Prefs));
+                item(ui, crate::i18n::t("Quit"), "Ctrl+Q", Quit);
             });
-            top!(ui, "Edit", |ui| {
-                item(ui, "Undo", "Ctrl+Z", Undo);
-                item(ui, "Redo", "Ctrl+Y", Redo);
+            top!(ui, crate::i18n::t("Edit"), |ui| {
+                item(ui, crate::i18n::t("Undo"), "Ctrl+Z", Undo);
+                item(ui, crate::i18n::t("Redo"), "Ctrl+Y", Redo);
                 ui.separator();
-                item(ui, "Cut", "Ctrl+X", Cut);
-                item(ui, "Copy", "Ctrl+C", Copy);
-                item(ui, "Paste", "Ctrl+V", Paste);
-                item(ui, "Paste in place", "Ctrl+Shift+V", PasteInPlace);
-                item(ui, "Duplicate", "Ctrl+D", Duplicate);
-                item(ui, "Delete", "Del", Delete);
+                item(ui, crate::i18n::tc("clipboard", crate::i18n::t("Cut")), "Ctrl+X", Cut);
+                item(ui, crate::i18n::t("Copy"), "Ctrl+C", Copy);
+                item(ui, crate::i18n::t("Paste"), "Ctrl+V", Paste);
+                item(ui, crate::i18n::t("Paste in place"), "Ctrl+Shift+V", PasteInPlace);
+                item(ui, crate::i18n::t("Duplicate"), "Ctrl+D", Duplicate);
+                item(ui, crate::i18n::t("Delete"), "Del", Delete);
                 ui.separator();
-                item(ui, "Select all", "Ctrl+A", SelectAll);
-                item(ui, "Deselect", "Esc", Deselect);
+                item(ui, crate::i18n::t("Select all"), "Ctrl+A", SelectAll);
+                item(ui, crate::i18n::t("Deselect"), "Esc", Deselect);
             });
-            top!(ui, "View", |ui| {
-                item(ui, "Zoom in", "+", ZoomIn);
-                item(ui, "Zoom out", "-", ZoomOut);
-                item(ui, "Fit page", "Ctrl+0", ZoomFitPage);
-                item(ui, "Fit selection", "Ctrl+1", ZoomFitSelection);
+            top!(ui, crate::i18n::t("View"), |ui| {
+                item(ui, crate::i18n::t("Zoom in"), "+", ZoomIn);
+                item(ui, crate::i18n::t("Zoom out"), "-", ZoomOut);
+                item(ui, crate::i18n::t("Fit page"), "Ctrl+0", ZoomFitPage);
+                item(ui, crate::i18n::t("Fit selection"), "Ctrl+1", ZoomFitSelection);
                 ui.separator();
                 let g = &mut self.doc.pages[self.doc.active].grid;
-                ui.checkbox(&mut g.visible, "Show grid");
-                ui.checkbox(&mut g.snap, "Snap to grid");
-                ui.checkbox(&mut self.prefs.show_rulers, "Show rulers").on_hover_text("Drag from a ruler to place a guide; drag a guide back onto a ruler to remove it");
-                item(ui, "Clear guides", "", ClearGuides);
-                ui.checkbox(&mut self.prefs.smart_guides, "Smart guides").on_hover_text("While moving, line shapes up with other shapes and the page");
-                ui.checkbox(&mut self.prefs.show_constraints, "Show constraints").on_hover_text("Draw locked sizes and distances (Parameters panel) as blue dimensions");
-                ui.checkbox(&mut self.prefs.snap_objects, "Snap to objects").on_hover_text("Snap drawing and point edits to other shapes' corners, centres and nodes");
-                ui.checkbox(&mut self.cs.show_cut_lines_only, "Show cut lines only");
-                ui.menu_button("Symmetry", |ui| {
+                ui.checkbox(&mut g.visible, crate::i18n::t("Show grid"));
+                ui.checkbox(&mut g.snap, crate::i18n::t("Snap to grid"));
+                ui.checkbox(&mut self.prefs.show_rulers, crate::i18n::t("Show rulers")).on_hover_text(crate::i18n::t("Drag from a ruler to place a guide; drag a guide back onto a ruler to remove it"));
+                item(ui, crate::i18n::t("Clear guides"), "", ClearGuides);
+                ui.checkbox(&mut self.prefs.smart_guides, crate::i18n::t("Smart guides")).on_hover_text(crate::i18n::t("While moving, line shapes up with other shapes and the page"));
+                ui.checkbox(&mut self.prefs.show_constraints, crate::i18n::t("Show constraints")).on_hover_text(crate::i18n::t("Draw locked sizes and distances (Parameters panel) as blue dimensions"));
+                ui.checkbox(&mut self.prefs.snap_objects, crate::i18n::t("Snap to objects")).on_hover_text(crate::i18n::t("Snap drawing and point edits to other shapes' corners, centres and nodes"));
+                ui.checkbox(&mut self.cs.show_cut_lines_only, crate::i18n::t("Show cut lines only"));
+                ui.menu_button(crate::i18n::t("Symmetry"), |ui| {
                     use crate::canvas::SymmetryMode;
                     let page_centre = self.doc.page().rect().center();
                     let sel_centre = ops::selection_bbox(&self.doc, &self.sel).map(|b| b.center());
                     let sym = &mut self.cs.symmetry;
-                    ui.weak("Shapes you draw are repeated as you draw them.");
+                    ui.weak(crate::i18n::t("Shapes you draw are repeated as you draw them."));
                     for m in SymmetryMode::ALL {
-                        if ui.radio_value(&mut sym.mode, m, m.label()).clicked() && sym.center == Point::ORIGIN {
+                        if ui.radio_value(&mut sym.mode, m, crate::i18n::t(m.label())).clicked() && sym.center == Point::ORIGIN {
                             sym.center = page_centre;
                         }
                     }
                     if sym.mode == SymmetryMode::Radial {
                         ui.horizontal(|ui| {
-                            ui.label("Copies");
+                            ui.label(crate::i18n::t("Copies"));
                             ui.add(egui::DragValue::new(&mut sym.count).range(2..=64));
                         });
-                        ui.checkbox(&mut sym.mirror, "Mirror alternate slices").on_hover_text("Kaleidoscope: every other slice is a mirror image");
+                        ui.checkbox(&mut sym.mirror, crate::i18n::t("Mirror alternate slices")).on_hover_text(crate::i18n::t("Kaleidoscope: every other slice is a mirror image"));
                     }
                     ui.separator();
-                    if ui.button("Centre on the page").clicked() {
+                    if ui.button(crate::i18n::t("Centre on the page")).clicked() {
                         sym.center = page_centre;
                     }
-                    if ui.add_enabled(sel_centre.is_some(), egui::Button::new("Centre on the selection")).clicked() {
+                    if ui.add_enabled(sel_centre.is_some(), egui::Button::new(crate::i18n::t("Centre on the selection"))).clicked() {
                         sym.center = sel_centre.unwrap_or(page_centre);
                     }
                 });
             });
-            top!(ui, "Object", |ui| {
-                item(ui, "Group", "Ctrl+G", Group);
-                item(ui, "Ungroup", "Ctrl+Shift+G", Ungroup);
-                item(ui, "Fit into box", "", FitIntoBox);
-                item(ui, "Flatten (print then cut)", "", Flatten);
-                item(ui, "Unflatten", "", Unflatten);
-                item(ui, "Ungroup text to letters", "", UngroupLetters);
-                item(ui, "Ungroup text to lines", "", UngroupLines);
-                ui.menu_button("Arrange", |ui| {
-                    item(ui, "Bring to front", "Ctrl+Shift+]", Arrange(ops::Arrange::Front));
-                    item(ui, "Bring forward", "Ctrl+]", Arrange(ops::Arrange::Forward));
-                    item(ui, "Send backward", "Ctrl+[", Arrange(ops::Arrange::Backward));
-                    item(ui, "Send to back", "Ctrl+Shift+[", Arrange(ops::Arrange::Back));
+            top!(ui, crate::i18n::t("Object"), |ui| {
+                item(ui, crate::i18n::t("Group"), "Ctrl+G", Group);
+                item(ui, crate::i18n::t("Ungroup"), "Ctrl+Shift+G", Ungroup);
+                item(ui, crate::i18n::t("Fit into box"), "", FitIntoBox);
+                item(ui, crate::i18n::t("Flatten (print then cut)"), "", Flatten);
+                item(ui, crate::i18n::t("Unflatten"), "", Unflatten);
+                item(ui, crate::i18n::t("Ungroup text to letters"), "", UngroupLetters);
+                item(ui, crate::i18n::t("Ungroup text to lines"), "", UngroupLines);
+                ui.menu_button(crate::i18n::t("Arrange"), |ui| {
+                    item(ui, crate::i18n::t("Bring to front"), "Ctrl+Shift+]", Arrange(ops::Arrange::Front));
+                    item(ui, crate::i18n::t("Bring forward"), "Ctrl+]", Arrange(ops::Arrange::Forward));
+                    item(ui, crate::i18n::t("Send backward"), "Ctrl+[", Arrange(ops::Arrange::Backward));
+                    item(ui, crate::i18n::t("Send to back"), "Ctrl+Shift+[", Arrange(ops::Arrange::Back));
                 });
-                ui.menu_button("Align", |ui| {
-                    item(ui, "Left", "", Align(AlignMode::Left));
-                    item(ui, "Centre", "", Align(AlignMode::CenterH));
-                    item(ui, "Right", "", Align(AlignMode::Right));
-                    item(ui, "Top", "", Align(AlignMode::Top));
-                    item(ui, "Middle", "", Align(AlignMode::Middle));
-                    item(ui, "Bottom", "", Align(AlignMode::Bottom));
-                    item(ui, "Centre both", "", Align(AlignMode::Center));
-                    item(ui, "Distribute horizontally", "", DistributeH);
-                    item(ui, "Distribute vertically", "", DistributeV);
+                ui.menu_button(crate::i18n::t("Align"), |ui| {
+                    item(ui, crate::i18n::t("Left"), "", Align(AlignMode::Left));
+                    item(ui, crate::i18n::t("Centre"), "", Align(AlignMode::CenterH));
+                    item(ui, crate::i18n::t("Right"), "", Align(AlignMode::Right));
+                    item(ui, crate::i18n::t("Top"), "", Align(AlignMode::Top));
+                    item(ui, crate::i18n::t("Middle"), "", Align(AlignMode::Middle));
+                    item(ui, crate::i18n::t("Bottom"), "", Align(AlignMode::Bottom));
+                    item(ui, crate::i18n::t("Centre both"), "", Align(AlignMode::Center));
+                    item(ui, crate::i18n::t("Distribute horizontally"), "", DistributeH);
+                    item(ui, crate::i18n::t("Distribute vertically"), "", DistributeV);
                 });
-                ui.menu_button("Rotate", |ui| {
+                ui.menu_button(crate::i18n::t("Rotate"), |ui| {
                     for d in [45.0, 90.0, 180.0, 270.0, -45.0, -90.0] {
                         item(ui, &format!("{d}°"), "", Rotate(d));
                     }
                 });
-                item(ui, "Flip horizontal", "", FlipH);
-                item(ui, "Flip vertical", "", FlipV);
+                item(ui, crate::i18n::t("Flip horizontal"), "", FlipH);
+                item(ui, crate::i18n::t("Flip vertical"), "", FlipV);
                 ui.separator();
-                ui.menu_button("Modify", |ui| {
-                    item(ui, "Weld", "Ctrl+E", Weld);
-                    item(ui, "Subtract", "", Subtract);
-                    item(ui, "Subtract all", "", SubtractAll);
-                    item(ui, "Intersect", "", Intersect);
-                    item(ui, "Exclude", "", Exclude);
-                    item(ui, "Unite (keep parts)", "", Unite);
-                    item(ui, "Divide (slice)", "", Divide);
+                ui.menu_button(crate::i18n::t("Modify"), |ui| {
+                    item(ui, crate::i18n::t("Weld"), "Ctrl+E", Weld);
+                    item(ui, crate::i18n::t("Subtract"), "", Subtract);
+                    item(ui, crate::i18n::t("Subtract all"), "", SubtractAll);
+                    item(ui, crate::i18n::t("Intersect"), "", Intersect);
+                    item(ui, crate::i18n::t("Exclude"), "", Exclude);
+                    item(ui, crate::i18n::t("Unite (keep parts)"), "", Unite);
+                    item(ui, crate::i18n::t("Divide (slice)"), "", Divide);
                 });
-                ui.menu_button("Compound path", |ui| {
-                    item(ui, "Make", "Ctrl+8", MakeCompound);
-                    item(ui, "Release", "Ctrl+Shift+8", ReleaseCompound);
+                ui.menu_button(crate::i18n::t("Compound path"), |ui| {
+                    item(ui, crate::i18n::t("Make"), "Ctrl+8", MakeCompound);
+                    item(ui, crate::i18n::t("Release"), "Ctrl+Shift+8", ReleaseCompound);
                 });
-                item(ui, "Convert to path", "", ConvertToPath);
+                item(ui, crate::i18n::t("Convert to path"), "", ConvertToPath);
                 ui.separator();
-                item(ui, "Offset…", "", ShowPanel(Panel::Modify));
-                item(ui, "Path tools (hull, lattice, knockout…)…", "", ShowPanel(Panel::PathTools));
-                item(ui, "Replicate…", "", ShowPanel(Panel::Replicate));
-                item(ui, "Trace…", "", ShowPanel(Panel::Trace));
-                item(ui, "Warp / conical warp…", "", ShowPanel(Panel::Warp));
-                item(ui, "Distort (arch, bulge, shadow, extrude…)…", "", ShowPanel(Panel::Distort));
-                item(ui, "Stipple, emboss & pop-up…", "", ShowPanel(Panel::Effects));
+                item(ui, crate::i18n::t("Offset…"), "", ShowPanel(Panel::Modify));
+                item(ui, crate::i18n::t("Path tools (hull, lattice, knockout…)…"), "", ShowPanel(Panel::PathTools));
+                item(ui, crate::i18n::t("Replicate…"), "", ShowPanel(Panel::Replicate));
+                item(ui, crate::i18n::t("Trace…"), "", ShowPanel(Panel::Trace));
+                item(ui, crate::i18n::t("Warp / conical warp…"), "", ShowPanel(Panel::Warp));
+                item(ui, crate::i18n::t("Distort (arch, bulge, shadow, extrude…)…"), "", ShowPanel(Panel::Distort));
+                item(ui, crate::i18n::t("Stipple, emboss & pop-up…"), "", ShowPanel(Panel::Effects));
             });
-            top!(ui, "Tools", |ui| {
-                item(ui, "PixScan (photo to true size)…", "", ShowPanel(Panel::PixScan));
-                item(ui, "Image tools (adjust, photo → lines, shadow box)…", "", ShowPanel(Panel::Image));
-                item(ui, "Barcode / QR code…", "", ShowPanel(Panel::Barcode));
-                item(ui, "Art: shapes, templates, signs, monogram…", "", ShowPanel(Panel::Art));
-                item(ui, "Dieline / packaging…", "", ShowPanel(Panel::Dieline));
-                item(ui, "Script (Rhai generator)…", "", ShowPanel(Panel::Script));
-                item(ui, "Mail merge…", "", ShowPanel(Panel::MailMerge));
-                item(ui, "Font creation…", "", ShowPanel(Panel::Fonts));
-                item(ui, "Spelling (select a text)…", "", ShowPanel(Panel::Text));
+            top!(ui, crate::i18n::t("Tools"), |ui| {
+                item(ui, crate::i18n::t("PixScan (photo to true size)…"), "", ShowPanel(Panel::PixScan));
+                item(ui, crate::i18n::t("Image tools (adjust, photo → lines, shadow box)…"), "", ShowPanel(Panel::Image));
+                item(ui, crate::i18n::t("Barcode / QR code…"), "", ShowPanel(Panel::Barcode));
+                item(ui, crate::i18n::t("Art: shapes, templates, signs, monogram…"), "", ShowPanel(Panel::Art));
+                item(ui, crate::i18n::t("Dieline / packaging…"), "", ShowPanel(Panel::Dieline));
+                item(ui, crate::i18n::t("Script (Rhai generator)…"), "", ShowPanel(Panel::Script));
+                item(ui, crate::i18n::t("Mail merge…"), "", ShowPanel(Panel::MailMerge));
+                item(ui, crate::i18n::t("Font creation…"), "", ShowPanel(Panel::Fonts));
+                item(ui, crate::i18n::t("Spelling (select a text)…"), "", ShowPanel(Panel::Text));
             });
-            top!(ui, "Page", |ui| {
-                item(ui, "Page setup…", "", ShowPanel(Panel::Page));
-                item(ui, "Add page", "", AddPage);
-                item(ui, "Delete page", "", DeletePage);
-                item(ui, "Registration marks…", "", ShowPanel(Panel::PrintCut));
-                item(ui, "Tile / slice to pages…", "", ShowPanel(Panel::Effects));
+            top!(ui, crate::i18n::t("Page"), |ui| {
+                item(ui, crate::i18n::t("Page setup…"), "", ShowPanel(Panel::Page));
+                item(ui, crate::i18n::t("Add page"), "", AddPage);
+                item(ui, crate::i18n::t("Delete page"), "", DeletePage);
+                item(ui, crate::i18n::t("Registration marks…"), "", ShowPanel(Panel::PrintCut));
+                item(ui, crate::i18n::t("Tile / slice to pages…"), "", ShowPanel(Panel::Effects));
             });
-            top!(ui, "Send", |ui| {
-                item(ui, "Send to cutter…", "Ctrl+Enter", ShowPanel(Panel::Send));
-                item(ui, "Machine & connection…", "", ShowPanel(Panel::Machine));
-                item(ui, "Export cut job (GPGL)…", "", ExportGpgl);
+            top!(ui, crate::i18n::t("Send"), |ui| {
+                item(ui, crate::i18n::t("Send to cutter…"), "Ctrl+Enter", ShowPanel(Panel::Send));
+                item(ui, crate::i18n::t("Machine & connection…"), "", ShowPanel(Panel::Machine));
+                item(ui, crate::i18n::t("Export cut job (GPGL)…"), "", ExportGpgl);
             });
-            top!(ui, "Help", |ui| {
-                if ui.button("Load sample design").clicked() {
-                    if !self.dirty || confirm("Discard unsaved changes?") {
+            let lang = crate::i18n::current();
+            let lang_label = if lang.code == "en" { "🌐 Language".to_string() } else { format!("🌐 {}", lang.native) };
+            tops.push(ui.menu_button(lang_label, |ui| {
+                if crate::panels::language_list(self, ui) {
+                    ui.close();
+                }
+            }).response);
+            top!(ui, crate::i18n::t("Help"), |ui| {
+                if ui.button(crate::i18n::t("Load sample design")).clicked() {
+                    if !self.dirty || confirm(crate::i18n::t("Discard unsaved changes?")) {
                         self.doc = sample_document(&self.fonts);
                         self.path = None;
                         self.undo.clear();
@@ -1162,11 +1170,11 @@ impl App {
                     }
                     ui.close();
                 }
-                if ui.button("Keyboard shortcuts").clicked() {
+                if ui.button(crate::i18n::t("Keyboard shortcuts")).clicked() {
                     self.show_shortcuts = true;
                     ui.close();
                 }
-                if ui.button("About CutCraft").clicked() {
+                if ui.button(crate::i18n::t("About CutCraft")).clicked() {
                     self.show_about = true;
                     ui.close();
                 }
@@ -1365,29 +1373,29 @@ impl App {
                 self.rev += 1;
                 self.view.fit_requested = true;
                 self.autosaver.discard(&p);
-                self.status = "Recovered unsaved work - save it to keep it".into();
+                self.status = crate::i18n::t("Recovered unsaved work - save it to keep it").into();
             }
-            Err(e) => self.status = format!("Couldn't read the backup: {e}"),
+            Err(e) => self.status = crate::i18n::tf("Couldn't read the backup: {}", &[&e]),
         }
     }
 
     fn recovery_dialog(&mut self, ctx: &egui::Context) {
         let Some(p) = self.recovery.clone() else { return };
         let what = match &p.info.file {
-            Some(f) => format!("your changes to {}", f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()),
-            None => "an unsaved design".into(),
+            Some(f) => crate::i18n::tf("your changes to {}", &[&(f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())]),
+            None => crate::i18n::t("an unsaved design").into(),
         };
         use crate::dialogs::{Choice, prompt, prompt_window};
-        let shown = self.place.place(&self.prefs, ctx, "recover", prompt_window(ctx, "Recover unsaved work?")).show(ctx, |ui| {
-            let lines = ["CutCraft didn't close properly last time.".to_string(), format!("A backup of {what} from {} was found.", p.info.age())];
-            let choice = prompt(ui, "Recover unsaved work?", &lines, &[
-                Choice::main("Restore").tip("Open the backup as an unsaved design"),
-                Choice::other("Discard").tip("Delete the backup"),
-                Choice::other("Later").tip("Keep the backup and ask again next time"),
+        let shown = self.place.place(&self.prefs, ctx, "recover", prompt_window(ctx, crate::i18n::t("Recover unsaved work?"))).show(ctx, |ui| {
+            let lines = [crate::i18n::t("CutCraft didn't close properly last time.").to_string(), crate::i18n::tf("A backup of {} from {} was found.", &[&what, &(p.info.age())])];
+            let choice = prompt(ui, crate::i18n::t("Recover unsaved work?"), &lines, &[
+                Choice::main(crate::i18n::t("Restore")).tip(crate::i18n::t("Open the backup as an unsaved design")),
+                Choice::other(crate::i18n::t("Discard")).tip(crate::i18n::t("Delete the backup")),
+                Choice::other(crate::i18n::t("Later")).tip(crate::i18n::t("Keep the backup and ask again next time")),
             ]);
             match choice {
                 Some(0) => {
-                    if !self.dirty || confirm("Replace the current design with the backup?") {
+                    if !self.dirty || confirm(crate::i18n::t("Replace the current design with the backup?")) {
                         self.recovery = None;
                         self.restore(p.clone());
                     }
@@ -1405,33 +1413,33 @@ impl App {
 
     fn dialogs(&mut self, ctx: &egui::Context) {
         if self.show_about {
-            let shown = self.place.place(&self.prefs, ctx, "about", egui::Window::new("About CutCraft").collapsible(false).resizable(false).open(&mut self.show_about)).show(ctx, |ui| {
-                ui.heading("CutCraft 0.1");
-                ui.label("Design and cut software for desktop vinyl/paper cutters.");
-                ui.label("Written in Rust with egui, kurbo, geo and lyon.");
-                ui.label("Cutter protocol support follows public GPGL documentation - always run a test cut first.");
+            let shown = self.place.place(&self.prefs, ctx, "about", egui::Window::new(crate::i18n::t("About CutCraft")).collapsible(false).resizable(false).open(&mut self.show_about)).show(ctx, |ui| {
+                ui.heading(crate::i18n::t("CutCraft 0.1"));
+                ui.label(crate::i18n::t("Design and cut software for desktop vinyl/paper cutters."));
+                ui.label(crate::i18n::t("Written in Rust with egui, kurbo, geo and lyon."));
+                ui.label(crate::i18n::t("Cutter protocol support follows public GPGL documentation - always run a test cut first."));
                 ui.add_space(6.0);
-                ui.label("CutCraft is free software: you can share and change it under the GNU General Public License, version 3 or later. It comes with no warranty.");
-                ui.hyperlink_to("Read the licence", "https://www.gnu.org/licenses/gpl-3.0.html");
+                ui.label(crate::i18n::t("CutCraft is free software: you can share and change it under the GNU General Public License, version 3 or later. It comes with no warranty."));
+                ui.hyperlink_to(crate::i18n::t("Read the licence"), "https://www.gnu.org/licenses/gpl-3.0.html");
             });
             self.place.moved(&mut self.prefs, "about", &shown);
         }
         if self.show_shortcuts {
-            let shown = self.place.place(&self.prefs, ctx, "shortcuts", egui::Window::new("Keyboard shortcuts").open(&mut self.show_shortcuts)).show(ctx, |ui| {
+            let shown = self.place.place(&self.prefs, ctx, "shortcuts", egui::Window::new(crate::i18n::t("Keyboard shortcuts")).open(&mut self.show_shortcuts)).show(ctx, |ui| {
                 egui::Grid::new("sc").striped(true).show(ui, |ui| {
                     for (k, v) in [
                         ("V / A / H / Z", "Select / edit points / pan / zoom"),
                         ("L / P / C / F", "Line / polyline / curve / freehand"),
                         ("R / E / T / K", "Rectangle / ellipse / text / knife"),
-                        ("Ctrl+Z / Ctrl+Y", "Undo / redo"),
-                        ("Ctrl+C / X / V / D", "Copy / cut / paste / duplicate"),
-                        ("Ctrl+G / Ctrl+Shift+G", "Group / ungroup"),
-                        ("Ctrl+E", "Weld"),
-                        ("Ctrl+8 / Ctrl+Shift+8", "Make / release compound path"),
-                        ("Arrows (+Shift)", "Nudge 1 mm (10 mm)"),
-                        ("Ctrl+0 / Ctrl+1", "Fit page / fit selection"),
-                        ("Mouse wheel / middle drag", "Zoom / pan"),
-                        ("Ctrl+Enter", "Send to cutter"),
+                        ("Ctrl+Z / Ctrl+Y", crate::i18n::t("Undo / redo")),
+                        ("Ctrl+C / X / V / D", crate::i18n::t("Copy / cut / paste / duplicate")),
+                        ("Ctrl+G / Ctrl+Shift+G", crate::i18n::t("Group / ungroup")),
+                        ("Ctrl+E", crate::i18n::t("Weld")),
+                        ("Ctrl+8 / Ctrl+Shift+8", crate::i18n::t("Make / release compound path")),
+                        ("Arrows (+Shift)", crate::i18n::t("Nudge 1 mm (10 mm)")),
+                        ("Ctrl+0 / Ctrl+1", crate::i18n::t("Fit page / fit selection")),
+                        ("Mouse wheel / middle drag", crate::i18n::t("Zoom / pan")),
+                        ("Ctrl+Enter", crate::i18n::t("Send to cutter")),
                     ] {
                         ui.label(k);
                         ui.label(v);
@@ -1443,10 +1451,10 @@ impl App {
         }
         if self.confirm_quit {
             use crate::dialogs::{Choice, prompt, prompt_window};
-            let shown = self.place.place(&self.prefs, ctx, "unsaved", prompt_window(ctx, "Unsaved changes")).show(ctx, |ui| {
+            let shown = self.place.place(&self.prefs, ctx, "unsaved", prompt_window(ctx, crate::i18n::t("Unsaved changes"))).show(ctx, |ui| {
                 let name = self.path.as_ref().and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "this design".into());
-                let lines = [format!("Do you want to save your changes to {name}?"), "If you don't, they'll be lost.".to_string()];
-                match prompt(ui, "Save changes before closing?", &lines, &[Choice::main("Save"), Choice::other("Don't save"), Choice::other("Cancel")]) {
+                let lines = [crate::i18n::tf("Do you want to save your changes to {}?", &[&name]), crate::i18n::t("If you don't, they'll be lost.").to_string()];
+                match prompt(ui, crate::i18n::t("Save changes before closing?"), &lines, &[Choice::main(crate::i18n::t("Save")), Choice::other(crate::i18n::t("Don't save")), Choice::other(crate::i18n::t("Cancel"))]) {
                     Some(0) => {
                         self.save(false);
                         if !self.dirty {
@@ -1470,7 +1478,34 @@ impl App {
 }
 
 /// Add system symbol/emoji fonts as fallbacks so toolbar glyphs render.
-fn install_symbol_fonts(ctx: &egui::Context) {
+/// egui's own fonts, plus symbols and the script the language needs (with
+/// `all_scripts`, every Chinese, Japanese and Korean font found, so the
+/// language list can show each language's own name).
+pub fn install_fonts(ctx: &egui::Context, all_scripts: bool) {
+    let mut fonts = egui::FontDefinitions::default();
+    let add = |fonts: &mut egui::FontDefinitions, name: String, bytes: Vec<u8>| {
+        fonts.font_data.insert(name.clone(), Arc::new(egui::FontData::from_owned(bytes)));
+        for fam in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+            fonts.families.entry(fam).or_default().push(name.clone());
+        }
+    };
+    use crate::i18n::Script;
+    // the language in use first, so its own forms of shared characters win
+    let mut scripts: Vec<Script> = crate::i18n::current().script.into_iter().collect();
+    if all_scripts {
+        for s in Script::ALL {
+            if !scripts.contains(&s) {
+                scripts.push(s);
+            }
+        }
+    }
+    let mut loaded: Vec<&str> = vec![];
+    for s in scripts {
+        if let Some((path, bytes)) = crate::i18n::script_font_files(s).iter().filter(|p| !loaded.contains(p)).find_map(|p| std::fs::read(p).ok().map(|b| (*p, b))) {
+            loaded.push(path);
+            add(&mut fonts, format!("script-{s:?}"), bytes);
+        }
+    }
     let candidates = [
         "C:\\Windows\\Fonts\\seguisym.ttf",
         "C:\\Windows\\Fonts\\seguiemj.ttf",
@@ -1478,21 +1513,12 @@ fn install_symbol_fonts(ctx: &egui::Context) {
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/TTF/DejaVuSans.ttf",
     ];
-    let mut fonts = egui::FontDefinitions::default();
-    let mut added = false;
     for (i, path) in candidates.iter().enumerate() {
         if let Ok(bytes) = std::fs::read(path) {
-            let name = format!("symbols{i}");
-            fonts.font_data.insert(name.clone(), Arc::new(egui::FontData::from_owned(bytes)));
-            for fam in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-                fonts.families.entry(fam).or_default().push(name.clone());
-            }
-            added = true;
+            add(&mut fonts, format!("symbols{i}"), bytes);
         }
     }
-    if added {
-        ctx.set_fonts(fonts);
-    }
+    ctx.set_fonts(fonts);
 }
 
 /// A small design that exercises the main features.

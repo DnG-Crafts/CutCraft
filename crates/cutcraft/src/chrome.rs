@@ -80,59 +80,59 @@ pub fn top_toolbar(app: &App, ui: &mut Ui) -> Option<Action> {
             }
         };
         ui.spacing_mut().item_spacing.x = 2.0;
-        cmd(ui, Icon::New, Action::New, true, "New (Ctrl+N)");
-        cmd(ui, Icon::Open, Action::Open, true, "Open (Ctrl+O)");
-        cmd(ui, Icon::Save, Action::Save, true, "Save (Ctrl+S)");
-        cmd(ui, Icon::Import, Action::Import, true, "Import SVG, DXF, PDF, images… (Ctrl+I)");
-        cmd(ui, Icon::Export, Action::ExportSvg, true, "Export SVG");
+        cmd(ui, Icon::New, Action::New, true, crate::i18n::t("New (Ctrl+N)"));
+        cmd(ui, Icon::Open, Action::Open, true, crate::i18n::t("Open (Ctrl+O)"));
+        cmd(ui, Icon::Save, Action::Save, true, crate::i18n::t("Save (Ctrl+S)"));
+        cmd(ui, Icon::Import, Action::Import, true, crate::i18n::t("Import SVG, DXF, PDF, images… (Ctrl+I)"));
+        cmd(ui, Icon::Export, Action::ExportSvg, true, crate::i18n::t("Export SVG"));
         ui.separator();
-        cmd(ui, Icon::Undo, Action::Undo, undo, "Undo (Ctrl+Z)");
-        cmd(ui, Icon::Redo, Action::Redo, redo, "Redo (Ctrl+Y)");
+        cmd(ui, Icon::Undo, Action::Undo, undo, crate::i18n::t("Undo (Ctrl+Z)"));
+        cmd(ui, Icon::Redo, Action::Redo, redo, crate::i18n::t("Redo (Ctrl+Y)"));
         ui.separator();
-        cmd(ui, Icon::Cut, Action::Cut, has_sel, "Cut (Ctrl+X)");
-        cmd(ui, Icon::Copy, Action::Copy, has_sel, "Copy (Ctrl+C)");
-        cmd(ui, Icon::Paste, Action::Paste, clip, "Paste (Ctrl+V)");
-        cmd(ui, Icon::Delete, Action::Delete, has_sel, "Delete (Del)");
+        cmd(ui, Icon::Cut, Action::Cut, has_sel, crate::i18n::t("Cut (Ctrl+X)"));
+        cmd(ui, Icon::Copy, Action::Copy, has_sel, crate::i18n::t("Copy (Ctrl+C)"));
+        cmd(ui, Icon::Paste, Action::Paste, clip, crate::i18n::t("Paste (Ctrl+V)"));
+        cmd(ui, Icon::Delete, Action::Delete, has_sel, crate::i18n::t("Delete (Del)"));
         ui.separator();
-        cmd(ui, Icon::ZoomFit, Action::ZoomFitPage, true, "Fit page (Ctrl+0)");
-        cmd(ui, Icon::ZoomIn, Action::ZoomIn, true, "Zoom in (+)");
-        cmd(ui, Icon::ZoomOut, Action::ZoomOut, true, "Zoom out (−)");
-        cmd(ui, Icon::ZoomSelection, Action::ZoomFitSelection, has_sel, "Fit selection (Ctrl+1)");
+        cmd(ui, Icon::ZoomFit, Action::ZoomFitPage, true, crate::i18n::t("Fit page (Ctrl+0)"));
+        cmd(ui, Icon::ZoomIn, Action::ZoomIn, true, crate::i18n::t("Zoom in (+)"));
+        cmd(ui, Icon::ZoomOut, Action::ZoomOut, true, crate::i18n::t("Zoom out (−)"));
+        cmd(ui, Icon::ZoomSelection, Action::ZoomFitSelection, has_sel, crate::i18n::t("Fit selection (Ctrl+1)"));
         ui.separator();
-        cmd(ui, Icon::Group, Action::Group, two, "Group (Ctrl+G)");
-        cmd(ui, Icon::Ungroup, Action::Ungroup, has_sel, "Ungroup (Ctrl+Shift+G)");
-        cmd(ui, Icon::MirrorH, Action::FlipH, has_sel, "Flip horizontally");
-        cmd(ui, Icon::MirrorV, Action::FlipV, has_sel, "Flip vertically");
+        cmd(ui, Icon::Group, Action::Group, two, crate::i18n::t("Group (Ctrl+G)"));
+        cmd(ui, Icon::Ungroup, Action::Ungroup, has_sel, crate::i18n::t("Ungroup (Ctrl+Shift+G)"));
+        cmd(ui, Icon::MirrorH, Action::FlipH, has_sel, crate::i18n::t("Flip horizontally"));
+        cmd(ui, Icon::MirrorV, Action::FlipV, has_sel, crate::i18n::t("Flip vertically"));
         ui.separator();
         for (icon, m, tip) in [
-            (Icon::AlignLeft, AlignMode::Left, "Align left"),
-            (Icon::AlignHCenter, AlignMode::CenterH, "Align centres horizontally"),
-            (Icon::AlignRight, AlignMode::Right, "Align right"),
-            (Icon::AlignTop, AlignMode::Top, "Align top"),
-            (Icon::AlignVCenter, AlignMode::Middle, "Align middles vertically"),
-            (Icon::AlignBottom, AlignMode::Bottom, "Align bottom"),
-            (Icon::AlignCenters, AlignMode::Center, "Align centres"),
+            (Icon::AlignLeft, AlignMode::Left, crate::i18n::t("Align left")),
+            (Icon::AlignHCenter, AlignMode::CenterH, crate::i18n::t("Align centres horizontally")),
+            (Icon::AlignRight, AlignMode::Right, crate::i18n::t("Align right")),
+            (Icon::AlignTop, AlignMode::Top, crate::i18n::t("Align top")),
+            (Icon::AlignVCenter, AlignMode::Middle, crate::i18n::t("Align middles vertically")),
+            (Icon::AlignBottom, AlignMode::Bottom, crate::i18n::t("Align bottom")),
+            (Icon::AlignCenters, AlignMode::Center, crate::i18n::t("Align centres")),
         ] {
-            cmd(ui, icon, Action::Align(m), has_sel, &format!("{tip} (one shape: to the page)"));
+            cmd(ui, icon, Action::Align(m), has_sel, &format!("{tip} {}", crate::i18n::t("(one shape: to the page)")));
         }
-        cmd(ui, Icon::DistributeH, Action::DistributeH, app.sel.len() >= 3, "Distribute horizontally");
-        cmd(ui, Icon::DistributeV, Action::DistributeV, app.sel.len() >= 3, "Distribute vertically");
+        cmd(ui, Icon::DistributeH, Action::DistributeH, app.sel.len() >= 3, crate::i18n::t("Distribute horizontally"));
+        cmd(ui, Icon::DistributeV, Action::DistributeV, app.sel.len() >= 3, crate::i18n::t("Distribute vertically"));
         ui.separator();
-        cmd(ui, Icon::Weld, Action::Weld, two, "Weld: join overlapping shapes into one outline");
-        cmd(ui, Icon::Subtract, Action::Subtract, two, "Subtract: cut the top shape out of the one below");
-        cmd(ui, Icon::Intersect, Action::Intersect, two, "Intersect: keep only the overlap");
-        cmd(ui, Icon::Exclude, Action::Exclude, two, "Exclude: remove only where shapes overlap");
-        cmd(ui, Icon::Unite, Action::Unite, two, "Unite: cut as one outline but keep the parts (ungroup to separate)");
-        cmd(ui, Icon::Flatten, Action::Flatten, has_sel, "Flatten: make one printed picture with a single outer cut line (Print Then Cut)");
+        cmd(ui, Icon::Weld, Action::Weld, two, crate::i18n::t("Weld: join overlapping shapes into one outline"));
+        cmd(ui, Icon::Subtract, Action::Subtract, two, crate::i18n::t("Subtract: cut the top shape out of the one below"));
+        cmd(ui, Icon::Intersect, Action::Intersect, two, crate::i18n::t("Intersect: keep only the overlap"));
+        cmd(ui, Icon::Exclude, Action::Exclude, two, crate::i18n::t("Exclude: remove only where shapes overlap"));
+        cmd(ui, Icon::Unite, Action::Unite, two, crate::i18n::t("Unite: cut as one outline but keep the parts (ungroup to separate)"));
+        cmd(ui, Icon::Flatten, Action::Flatten, has_sel, crate::i18n::t("Flatten: make one printed picture with a single outer cut line (Print Then Cut)"));
 
         // the one primary action, as in Cricut Design Space
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             ui.add_space(6.0);
-            let make = egui::Button::new(RichText::new("  Make it  ").strong().size(15.0).color(Color32::WHITE))
+            let make = egui::Button::new(RichText::new(crate::i18n::t("  Make it  ")).strong().size(15.0).color(Color32::WHITE))
                 .fill(ACCENT)
                 .corner_radius(CornerRadius::same(14))
                 .min_size(egui::vec2(96.0, 26.0));
-            if ui.add(make).on_hover_text("Preview the mats, choose each material and cut them one by one (or save them for a Brother ScanNCut)").clicked() {
+            if ui.add(make).on_hover_text(crate::i18n::t("Preview the mats, choose each material and cut them one by one (or save them for a Brother ScanNCut)")).clicked() {
                 act = Some(Action::OpenPrepare);
             }
         });
@@ -197,7 +197,7 @@ pub fn tool_strip(app: &mut App, ui: &mut Ui) {
                     ui.add_space(3.0);
                     for &t in row {
                         let tip = Tool::ALL.iter().find(|(x, _)| *x == t).map(|(_, tip)| *tip).unwrap_or("");
-                        if icons::button(ui, tool_icon(t), TOOL, app.tool == t, true, tip).clicked() {
+                        if icons::button(ui, tool_icon(t), TOOL, app.tool == t, true, crate::i18n::t(tip)).clicked() {
                             app.tool = t;
                             app.cs.poly.clear();
                             if t == Tool::Text {
@@ -256,7 +256,7 @@ pub fn rail(app: &mut App, ui: &mut Ui) {
             let ink = if selected { v.strong_text_color() } else { v.text_color() };
             let ir = egui::Rect::from_center_size(rect.center() - egui::vec2(0.0, 8.0), egui::vec2(22.0, 22.0));
             icons::paint(ui.painter(), ir, *icon, ink, ACCENT);
-            ui.painter().text(rect.center_bottom() - egui::vec2(0.0, 6.0), egui::Align2::CENTER_BOTTOM, *name, egui::FontId::proportional(11.0), ink);
+            ui.painter().text(rect.center_bottom() - egui::vec2(0.0, 6.0), egui::Align2::CENTER_BOTTOM, crate::i18n::t(name), egui::FontId::proportional(11.0), ink);
             if resp.on_hover_text(panels.iter().map(|p| panel_name(*p)).collect::<Vec<_>>().join(" · ")).clicked() && !selected {
                 app.panel = app.ps.cat_panel[i].filter(|p| panels.contains(p)).unwrap_or(panels[0]);
             }
@@ -323,7 +323,7 @@ fn pill(ui: &mut Ui, icon: Icon, label: &str, on: bool) -> egui::Response {
 }
 
 pub fn panel_name(p: Panel) -> &'static str {
-    Panel::ALL.iter().find(|(x, _)| *x == p).map(|(_, n)| *n).unwrap_or("")
+    crate::i18n::t(Panel::ALL.iter().find(|(x, _)| *x == p).map(|(_, n)| *n).unwrap_or(""))
 }
 
 /// The side panel's header: pill tabs for the category's panels.

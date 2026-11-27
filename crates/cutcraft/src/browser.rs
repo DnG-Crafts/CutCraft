@@ -40,9 +40,9 @@ pub fn available() -> bool {
 /// build without it.
 pub fn site_button(app: &mut App, ui: &mut egui::Ui, site: Site, hover: &str) {
     let r = ui
-        .add_enabled(available(), egui::Button::new(format!("🌐 Browse {}", site.name())))
+        .add_enabled(available(), egui::Button::new(crate::i18n::tf("🌐 Browse {}", &[&(site.name())])))
         .on_hover_text(hover)
-        .on_disabled_hover_text("This copy of CutCraft was built without the browser. On Linux, install libwebkit2gtk-4.1-dev and libgtk-3-dev and build it again (the browser is on by default; --no-default-features leaves it out).");
+        .on_disabled_hover_text(crate::i18n::t("This copy of CutCraft was built without the browser. On Linux, install libwebkit2gtk-4.1-dev and libgtk-3-dev and build it again (the browser is on by default; --no-default-features leaves it out)."));
     if r.clicked() {
         open(app, site);
     }
@@ -97,7 +97,7 @@ pub fn tick(app: &mut App, ctx: &egui::Context, frame: &eframe::Frame) {
             }
             None => match build(frame, site.url(), app.prefs.browser_adblock) {
                 Ok(b) => app.browser = Some(b),
-                Err(e) => app.status = format!("Couldn't open the browser: {e}"),
+                Err(e) => app.status = crate::i18n::tf("Couldn't open the browser: {}", &[&e]),
             },
         }
     }
@@ -109,14 +109,14 @@ pub fn tick(app: &mut App, ctx: &egui::Context, frame: &eframe::Frame) {
     let mut arrived = vec![];
     while let Ok(m) = b.rx.try_recv() {
         match m {
-            Msg::Started(name) => b.note = format!("Downloading {name}…"),
+            Msg::Started(name) => b.note = crate::i18n::tf("Downloading {}…", &[&name]),
             Msg::Finished(Some(p), true) => arrived.push(p),
             Msg::Finished(_, _) => b.note = "The download didn't finish".into(),
             Msg::Popup(url) => {
                 let _ = b.view.load_url(&url);
             }
             Msg::Fetch(url) => {
-                b.note = format!("Downloading {}…", url.rsplit('/').next().unwrap_or("the file"));
+                b.note = crate::i18n::tf("Downloading {}…", &[&(url.rsplit('/').next().unwrap_or("the file"))]);
                 let _ = b.view.evaluate_script(&cutcraft_core::web::page_fetch_script(&url));
             }
         }
@@ -130,7 +130,7 @@ pub fn tick(app: &mut App, ctx: &egui::Context, frame: &eframe::Frame) {
     let mut adblock = b.adblock.load(std::sync::atomic::Ordering::Relaxed);
     let blocked = b.blocked.load(std::sync::atomic::Ordering::Relaxed);
     let mut rebuild = None;
-    egui::Window::new("Browser")
+    egui::Window::new(crate::i18n::t("Browser"))
         .open(&mut open)
         .default_rect(area)
         .min_size(egui::vec2(480.0, 320.0))
@@ -139,13 +139,13 @@ pub fn tick(app: &mut App, ctx: &egui::Context, frame: &eframe::Frame) {
         .constrain(true)
         .show(ctx, |ui| {
         ui.horizontal(|ui| {
-            if ui.button("◀").on_hover_text("Back").clicked() {
+            if ui.button("◀").on_hover_text(crate::i18n::t("Back")).clicked() {
                 script = Some("history.back()");
             }
-            if ui.button("▶").on_hover_text("Forward").clicked() {
+            if ui.button("▶").on_hover_text(crate::i18n::t("Forward")).clicked() {
                 script = Some("history.forward()");
             }
-            if ui.button("⟳").on_hover_text("Reload").clicked() {
+            if ui.button("⟳").on_hover_text(crate::i18n::t("Reload")).clicked() {
                 script = Some("location.reload()");
             }
             ui.separator();
@@ -155,11 +155,13 @@ pub fn tick(app: &mut App, ctx: &egui::Context, frame: &eframe::Frame) {
                 }
             }
             ui.separator();
-            ui.checkbox(&mut adblock, "Block ads").on_hover_text(format!(
-                "Refuses requests to advertising and tracking networks ({blocked} blocked so far). Add your own in adblock.txt in CutCraft's settings folder."
+            ui.checkbox(&mut adblock, crate::i18n::t("Block ads")).on_hover_text(format!(
+                "{} ({blocked}). {}",
+                crate::i18n::t("Refuses requests to advertising and tracking networks"),
+                crate::i18n::t("Add your own in adblock.txt in CutCraft's settings folder.")
             ));
             ui.separator();
-            ui.label("Click a Download button - the file comes straight into CutCraft.");
+            ui.label(crate::i18n::t("Click a Download button - the file comes straight into CutCraft."));
         });
         if !b.note.is_empty() {
             ui.label(&b.note);
@@ -206,7 +208,7 @@ pub fn tick(app: &mut App, ctx: &egui::Context, frame: &eframe::Frame) {
         close(app);
         match build(frame, &url, adblock) {
             Ok(b) => app.browser = Some(b),
-            Err(e) => app.status = format!("Couldn't open the browser: {e}"),
+            Err(e) => app.status = crate::i18n::tf("Couldn't open the browser: {}", &[&e]),
         }
     }
     if !open {
@@ -250,7 +252,7 @@ fn close(app: &mut App) {
 #[cfg(not(has_browser))]
 pub fn tick(app: &mut App, _ctx: &egui::Context, _frame: &eframe::Frame) {
     if let Some(site) = app.browser_request.take() {
-        app.status = format!("This build has no built-in browser - open {} ({}) in your web browser", site.name(), site.url());
+        app.status = crate::i18n::tf("This build has no built-in browser - open {} ({}) in your web browser", &[&(site.name()), &(site.url())]);
     }
 }
 
@@ -417,22 +419,22 @@ fn bring_in(app: &mut App, p: PathBuf) -> String {
             Ok(svg) => {
                 let size = app.web.size;
                 match crate::webui::add_svg(app, &svg, size, name.trim_end_matches(".svg")) {
-                    Ok(()) => format!("Added {name} to the design"),
+                    Ok(()) => crate::i18n::tf("Added {} to the design", &[&name]),
                     Err(e) => e,
                 }
             }
-            Err(e) => format!("Couldn't read {name}: {e}"),
+            Err(e) => crate::i18n::tf("Couldn't read {}: {}", &[&name, &e]),
         },
         "ttf" | "otf" => match std::fs::read(&p).map_err(anyhow::Error::from).and_then(|d| app.fonts.add_font(&name, d)) {
             Ok(families) => {
                 crate::webui::fonts_changed(app);
-                format!("Added the font {} - pick it in the Text panel's font list. Check its licence before selling what you make.", families.join(", "))
+                crate::i18n::tf("Added the font {} - pick it in the Text panel's font list. Check its licence before selling what you make.", &[&(families.join(", "))])
             }
             Err(e) => format!("{name}: {e}"),
         },
         _ => {
             app.import_path(p.clone());
-            format!("Imported {name}")
+            crate::i18n::tf("Imported {}", &[&name])
         }
     };
     app.status = msg.clone();

@@ -1066,6 +1066,7 @@
 "Saved {}": "Išsaugota: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Išsaugota {} - dalių: {}: pjaunamų {}, piešiamų linijų {}. Atidarykite CanvasWorkspace, kad išpjautumėte",
 "Scale": "Mastelis",
+"Scale compared with the size it was drawn or imported at": "Mastelis, palyginti su dydžiu piešiant ar importuojant",
 "Scale the rest into the largest selected shape": "Pakeisti likusių dydį į didžiausią pažymėtą figūrą",
 "Scanning…": "Nuskaitoma…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Nuskaito atspausdintą registracijos rėmelį ir parodo, kur yra lapas, nepjaunant",

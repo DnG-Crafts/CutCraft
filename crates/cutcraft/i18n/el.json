@@ -1066,6 +1066,7 @@
 "Saved {}": "Αποθηκεύτηκε: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Αποθηκεύτηκε {} - {} κομμάτια: {} κοπής, {} γραμμές σχεδίου. Ανοίξτε στο CanvasWorkspace για κοπή",
 "Scale": "Κλίμακα",
+"Scale compared with the size it was drawn or imported at": "Κλίμακα σε σχέση με το μέγεθος σχεδίασης ή εισαγωγής",
 "Scale the rest into the largest selected shape": "Κλιμάκωση των υπολοίπων μέσα στο μεγαλύτερο επιλεγμένο σχήμα",
 "Scanning…": "Σάρωση…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Σαρώνει το τυπωμένο πλαίσιο ευθυγράμμισης και δείχνει πού είναι το φύλλο, χωρίς κοπή",

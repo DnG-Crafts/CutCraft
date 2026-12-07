@@ -1066,6 +1066,7 @@
 "Saved {}": "Պահվեց՝ {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Պահվեց {} - {} մաս՝ {} կտրվող, {} գծված գիծ: Բացեք CanvasWorkspace-ում՝ կտրելու համար",
 "Scale": "Մասշտաբ",
+"Scale compared with the size it was drawn or imported at": "Մասշտաբը՝ նկարելու կամ ներմուծելու պահի չափի համեմատ",
 "Scale the rest into the largest selected shape": "Մասշտաբավորել մնացածը ամենամեծ ընտրված ձևի մեջ",
 "Scanning…": "Սկանավորում…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Սկանավորում է տպված գրանցման շրջանակը և ցույց տալիս, թե որտեղ է թերթը՝ առանց կտրելու",

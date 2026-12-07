@@ -1066,6 +1066,7 @@
 "Saved {}": "{} kaydedildi",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "{} kaydedildi - {} parça: {} kesim, {} çizilmiş çizgi. Kesmek için CanvasWorkspace'te açın",
 "Scale": "Ölçek",
+"Scale compared with the size it was drawn or imported at": "Çizildiği veya içe aktarıldığı boyuta göre ölçek",
 "Scale the rest into the largest selected shape": "Geri kalanı seçili en büyük şeklin içine ölçekle",
 "Scanning…": "Taranıyor…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Basılı kayıt kutusunu tarar ve kesmeden sayfanın nerede olduğunu gösterir",

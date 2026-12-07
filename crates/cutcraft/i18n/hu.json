@@ -1066,6 +1066,7 @@
 "Saved {}": "Mentve: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Mentve: {} - {} darab: {} vágott, {} rajzolt vonal. Nyissa meg a CanvasWorkspace-ben a vágáshoz",
 "Scale": "Méretezés",
+"Scale compared with the size it was drawn or imported at": "Méretarány a rajzoláskori vagy importáláskori mérethez képest",
 "Scale the rest into the largest selected shape": "A többit a legnagyobb kijelölt alakzatba méretezi",
 "Scanning…": "Keresés…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Beszkenneli a nyomtatott illesztőkeretet és megmutatja, hol van a lap, vágás nélkül",

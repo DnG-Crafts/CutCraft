@@ -1066,6 +1066,7 @@
 "Saved {}": "Salvestatud: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Salvestatud {} - {} osa: {} lõigatud, {} joonistatud joont. Avage lõikamiseks CanvasWorkspace'is",
 "Scale": "Mõõtkava",
+"Scale compared with the size it was drawn or imported at": "Mõõtkava võrreldes joonistamise või impordi suurusega",
 "Scale the rest into the largest selected shape": "Skaleeri ülejäänud suurima valitud kujundi sisse",
 "Scanning…": "Skannimine…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Skannib prinditud registreerimisraami ja näitab, kus leht on, lõikamata",

@@ -1066,6 +1066,7 @@
 "Saved {}": "Tallennettu {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Tallennettu {} - {} osaa: {} leikattua, {} piirrettyä viivaa. Avaa CanvasWorkspacessa leikataksesi",
 "Scale": "Skaalaa",
+"Scale compared with the size it was drawn or imported at": "Mittakaava verrattuna piirto- tai tuontikokoon",
 "Scale the rest into the largest selected shape": "Skaalaa loput suurimman valitun muodon sisään",
 "Scanning…": "Etsitään…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Skannaa tulostetun kohdistuskehyksen ja näyttää, missä arkki on, leikkaamatta",

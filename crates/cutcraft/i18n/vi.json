@@ -1066,6 +1066,7 @@
 "Saved {}": "Đã lưu {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Đã lưu {} - {} mảnh: {} cắt, {} nét vẽ. Mở trong CanvasWorkspace để cắt",
 "Scale": "Tỉ lệ",
+"Scale compared with the size it was drawn or imported at": "Tỉ lệ so với kích thước khi vẽ hoặc nhập",
 "Scale the rest into the largest selected shape": "Co giãn phần còn lại vào hình được chọn lớn nhất",
 "Scanning…": "Đang quét…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Quét khung đăng ký đã in và cho thấy tờ giấy ở đâu, không cắt",

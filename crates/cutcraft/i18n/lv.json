@@ -1066,6 +1066,7 @@
 "Saved {}": "Saglabāts: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Saglabāts {} - daļas: {}: griežamas {}, zīmētas līnijas {}. Atveriet CanvasWorkspace, lai izgrieztu",
 "Scale": "Mērogs",
+"Scale compared with the size it was drawn or imported at": "Mērogs salīdzinājumā ar izmēru zīmējot vai importējot",
 "Scale the rest into the largest selected shape": "Mērogot pārējo lielākajā atlasītajā figūrā",
 "Scanning…": "Skenē…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Skenē drukāto reģistrācijas rāmi un parāda, kur ir lapa, negriežot",

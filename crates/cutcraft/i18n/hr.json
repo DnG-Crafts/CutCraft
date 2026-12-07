@@ -1066,6 +1066,7 @@
 "Saved {}": "Spremljeno: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Spremljeno {} - dijelova: {}: rezanih {}, nacrtanih linija {}. Otvorite u CanvasWorkspaceu za rezanje",
 "Scale": "Mjerilo",
+"Scale compared with the size it was drawn or imported at": "Mjerilo u odnosu na veličinu pri crtanju ili uvozu",
 "Scale the rest into the largest selected shape": "Skaliraj ostatak u najveći odabrani oblik",
 "Scanning…": "Skeniranje…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Skenira ispisani registracijski okvir i pokazuje gdje je list, bez rezanja",

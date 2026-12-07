@@ -1066,6 +1066,7 @@
 "Saved {}": "{} を保存しました",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "{} を保存しました - {} 個: カット {}、描画線 {}。CanvasWorkspace で開いてカットしてください",
 "Scale": "拡大縮小",
+"Scale compared with the size it was drawn or imported at": "描画またはインポートした時のサイズに対する倍率",
 "Scale the rest into the largest selected shape": "残りを選択中の最も大きい図形に収まるように拡大縮小",
 "Scanning…": "スキャン中…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "印刷したレジストレーション枠をスキャンし、カットせずにシートの位置を表示します",

@@ -1066,6 +1066,7 @@
 "Saved {}": "Збережено {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Збережено {} - деталей: {}, різів: {}, намальованих ліній: {}. Відкрийте в CanvasWorkspace для різання",
 "Scale": "Масштаб",
+"Scale compared with the size it was drawn or imported at": "Масштаб відносно розміру під час малювання чи імпорту",
 "Scale the rest into the largest selected shape": "Масштабувати решту в найбільшу виділену фігуру",
 "Scanning…": "Пошук…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Сканує надруковану рамку суміщення й показує, де аркуш, без різання",

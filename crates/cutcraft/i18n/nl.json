@@ -1066,6 +1066,7 @@
 "Saved {}": "{} opgeslagen",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "{} opgeslagen - {} stuk(ken): {} gesneden, {} getekende lijn(en). Open het in CanvasWorkspace om te snijden",
 "Scale": "Schalen",
+"Scale compared with the size it was drawn or imported at": "Schaal ten opzichte van de grootte bij tekenen of importeren",
 "Scale the rest into the largest selected shape": "De rest schalen in de grootste geselecteerde vorm",
 "Scanning…": "Zoeken…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Scant het geprinte registratiekader en toont waar het vel ligt, zonder te snijden",

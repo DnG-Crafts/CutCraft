@@ -1066,6 +1066,7 @@
 "Saved {}": "{}을(를) 저장했습니다",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "{} 저장 - 조각 {}개: 재단 {}, 그린 선 {}. CanvasWorkspace에서 열어 재단하세요",
 "Scale": "크기 조절",
+"Scale compared with the size it was drawn or imported at": "그리거나 가져온 때의 크기 대비 배율",
 "Scale the rest into the largest selected shape": "나머지를 선택한 가장 큰 도형 안에 맞게 크기 조정",
 "Scanning…": "검색 중…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "인쇄된 등록 상자를 스캔해 자르지 않고 시트 위치를 보여 줍니다",

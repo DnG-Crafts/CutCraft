@@ -1066,6 +1066,7 @@
 "Saved {}": "Хадгаллаа: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "{} хадгаллаа - {} хэсэг: {} зүсэх, {} зурсан шугам. Зүсэхийн тулд CanvasWorkspace-д нээнэ үү",
 "Scale": "Масштаб",
+"Scale compared with the size it was drawn or imported at": "Зурсан эсвэл импортолсон үеийн хэмжээтэй харьцуулсан масштаб",
 "Scale the rest into the largest selected shape": "Үлдсэнийг хамгийн том сонгосон дүрс дотор масштаблах",
 "Scanning…": "Скан хийж байна…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Хэвлэсэн бүртгэлийн хүрээг сканнердаж, хуудас хаана байгааг зүсэлгүйгээр харуулна",

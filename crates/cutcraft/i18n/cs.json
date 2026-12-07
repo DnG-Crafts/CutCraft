@@ -1066,6 +1066,7 @@
 "Saved {}": "Uloženo: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Uloženo {} - dílů: {}: řezaných {}, kreslených čar {}. Otevřete v CanvasWorkspace a vyřežte",
 "Scale": "Měřítko",
+"Scale compared with the size it was drawn or imported at": "Měřítko oproti velikosti při kreslení nebo importu",
 "Scale the rest into the largest selected shape": "Změnit velikost zbytku do největšího vybraného tvaru",
 "Scanning…": "Skenování…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Naskenuje vytištěný registrační rámeček a ukáže, kde je list, bez řezání",

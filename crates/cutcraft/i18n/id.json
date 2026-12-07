@@ -1066,6 +1066,7 @@
 "Saved {}": "{} disimpan",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "{} disimpan - {} bagian: {} dipotong, {} garis gambar. Buka di CanvasWorkspace untuk memotong",
 "Scale": "Skala",
+"Scale compared with the size it was drawn or imported at": "Skala dibandingkan ukuran saat digambar atau diimpor",
 "Scale the rest into the largest selected shape": "Skalakan sisanya ke dalam bentuk terpilih terbesar",
 "Scanning…": "Memindai…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Memindai kotak registrasi yang dicetak dan menunjukkan letak lembar, tanpa memotong",

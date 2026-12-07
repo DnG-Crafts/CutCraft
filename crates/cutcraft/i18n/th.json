@@ -1066,6 +1066,7 @@
 "Saved {}": "บันทึก {} แล้ว",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "บันทึก {} แล้ว - {} ชิ้น: ตัด {} ชิ้น, เส้นวาด {} เส้น เปิดใน CanvasWorkspace เพื่อตัด",
 "Scale": "มาตราส่วน",
+"Scale compared with the size it was drawn or imported at": "มาตราส่วนเทียบกับขนาดตอนที่วาดหรือนำเข้า",
 "Scale the rest into the largest selected shape": "ปรับขนาดส่วนที่เหลือให้อยู่ในรูปร่างที่เลือกซึ่งใหญ่ที่สุด",
 "Scanning…": "กำลังสแกน…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "สแกนกรอบลงทะเบียนที่พิมพ์ไว้และแสดงตำแหน่งแผ่น โดยไม่ตัด",

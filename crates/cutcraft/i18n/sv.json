@@ -1066,6 +1066,7 @@
 "Saved {}": "Sparade {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Sparade {} - {} del(ar): {} skurna, {} ritade linjer. Öppna den i CanvasWorkspace för att skära",
 "Scale": "Skala",
+"Scale compared with the size it was drawn or imported at": "Skala jämfört med storleken när den ritades eller importerades",
 "Scale the rest into the largest selected shape": "Skala resten in i den största markerade formen",
 "Scanning…": "Söker…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Skannar den utskrivna passerramen och visar var arket ligger, utan att skära",

@@ -1066,6 +1066,7 @@
 "Saved {}": "已儲存 {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "已儲存 {} - {} 個部件：切割 {}，繪製線條 {}。請在 CanvasWorkspace 中開啟並切割",
 "Scale": "縮放",
+"Scale compared with the size it was drawn or imported at": "相對於繪製或匯入時大小的縮放比例",
 "Scale the rest into the largest selected shape": "將其餘圖形縮放至所選最大圖形內",
 "Scanning…": "正在掃描…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "掃描列印的對位框並顯示紙張位置，不切割",

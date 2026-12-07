@@ -1066,6 +1066,7 @@
 "Saved {}": "Shranjeno: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Shranjeno {} - kosov: {}: rezanih {}, narisanih črt {}. Odprite v CanvasWorkspace za rezanje",
 "Scale": "Merilo",
+"Scale compared with the size it was drawn or imported at": "Merilo glede na velikost ob risanju ali uvozu",
 "Scale the rest into the largest selected shape": "Spremeni velikost ostalih v največjo izbrano obliko",
 "Scanning…": "Iskanje…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Skenira natisnjeni registracijski okvir in pokaže, kje je list, brez rezanja",

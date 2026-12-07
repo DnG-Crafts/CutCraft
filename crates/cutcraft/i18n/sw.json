@@ -1066,6 +1066,7 @@
 "Saved {}": "Imehifadhiwa: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Imehifadhiwa {} - vipande {}: {} vya kukata, mistari {} iliyochorwa. Fungua katika CanvasWorkspace ili kukata",
 "Scale": "Kipimo",
+"Scale compared with the size it was drawn or imported at": "Kipimo ukilinganisha na ukubwa ilipochorwa au kuingizwa",
 "Scale the rest into the largest selected shape": "Badilisha kipimo cha mengine ndani ya umbo kubwa zaidi lililochaguliwa",
 "Scanning…": "Inachanganua…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Huskani kisanduku cha usajili kilichochapishwa na kuonyesha karatasi ilipo, bila kukata",

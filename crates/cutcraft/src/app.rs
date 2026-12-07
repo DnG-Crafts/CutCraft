@@ -242,6 +242,7 @@ impl App {
         // CUTCRAFT_LANG=de (say) tries a language without changing the saved one
         crate::i18n::set(&std::env::var("CUTCRAFT_LANG").unwrap_or_else(|_| prefs.language.clone()));
         install_fonts(&cc.egui_ctx, false);
+        crate::numinput::install(&cc.egui_ctx);
         crate::chrome::apply_theme(&cc.egui_ctx, prefs.dark_mode);
         let fonts = FontLibrary::new();
         let fontdb = Arc::new(fonts.database().clone());

@@ -1066,6 +1066,7 @@
 "Saved {}": "Запазено: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Запазено {} - {} части: {} за рязане, {} начертани линии. Отворете в CanvasWorkspace, за да изрежете",
 "Scale": "Мащаб",
+"Scale compared with the size it was drawn or imported at": "Мащаб спрямо размера при рисуване или импортиране",
 "Scale the rest into the largest selected shape": "Мащабира останалото в най-голямата избрана фигура",
 "Scanning…": "Сканиране…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Сканира отпечатаната регистрационна рамка и показва къде е листът, без рязане",

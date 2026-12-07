@@ -1066,6 +1066,7 @@
 "Saved {}": "შეინახა: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "შეინახა {} - {} ნაწილი: {} საჭრელი, {} დახატული ხაზი. გახსენით CanvasWorkspace-ში ჭრისთვის",
 "Scale": "მასშტაბი",
+"Scale compared with the size it was drawn or imported at": "მასშტაბი დახატვის ან იმპორტის დროინდელ ზომასთან შედარებით",
 "Scale the rest into the largest selected shape": "დანარჩენის მასშტაბირება უდიდეს მონიშნულ ფიგურაში",
 "Scanning…": "სკანირება…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "სკანირებს დაბეჭდილ რეგისტრაციის ჩარჩოს და აჩვენებს, სადაა ფურცელი, ჭრის გარეშე",

@@ -1066,6 +1066,7 @@
 "Saved {}": "Сохранено: {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Сохранено {} - деталей: {}, резов: {}, нарисованных линий: {}. Откройте в CanvasWorkspace для резки",
 "Scale": "Масштаб",
+"Scale compared with the size it was drawn or imported at": "Масштаб относительно размера при рисовании или импорте",
 "Scale the rest into the largest selected shape": "Масштабировать остальное в самую большую выделенную фигуру",
 "Scanning…": "Поиск…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Сканирует напечатанную рамку совмещения и показывает, где лист, без резки",

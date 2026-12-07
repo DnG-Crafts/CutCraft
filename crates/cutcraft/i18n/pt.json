@@ -1066,6 +1066,7 @@
 "Saved {}": "{} salvo",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "{} salvo - {} peça(s): {} cortada(s), {} linha(s) desenhada(s). Abra no CanvasWorkspace para cortar",
 "Scale": "Escala",
+"Scale compared with the size it was drawn or imported at": "Escala comparada com o tamanho em que foi desenhado ou importado",
 "Scale the rest into the largest selected shape": "Redimensiona o resto para dentro da maior forma selecionada",
 "Scanning…": "Procurando…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Escaneia a caixa de registro impressa e mostra onde está a folha, sem cortar",

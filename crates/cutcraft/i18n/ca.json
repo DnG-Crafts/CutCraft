@@ -1066,6 +1066,7 @@
 "Saved {}": "S'ha desat {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "S'ha desat {} - {} peça/es: {} tallades, {} línia/es dibuixades. Obriu-lo a CanvasWorkspace per tallar",
 "Scale": "Escala",
+"Scale compared with the size it was drawn or imported at": "Escala respecte a la mida en què es va dibuixar o importar",
 "Scale the rest into the largest selected shape": "Escala la resta dins la forma seleccionada més gran",
 "Scanning…": "S'està escanejant…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Escaneja el requadre de registre imprès i mostra on és el full, sense tallar",

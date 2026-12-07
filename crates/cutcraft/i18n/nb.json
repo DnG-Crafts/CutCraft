@@ -1066,6 +1066,7 @@
 "Saved {}": "Lagret {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Lagret {} - {} del(er): {} skåret, {} tegnet linje(r). Åpne i CanvasWorkspace for å skjære",
 "Scale": "Skaler",
+"Scale compared with the size it was drawn or imported at": "Skala sammenlignet med størrelsen da den ble tegnet eller importert",
 "Scale the rest into the largest selected shape": "Skaler resten inn i den største merkede figuren",
 "Scanning…": "Skanner…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Skanner den utskrevne passrammen og viser hvor arket ligger, uten å kutte",

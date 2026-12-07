@@ -21,6 +21,13 @@ fn about(p: Point, t: Affine) -> Affine {
     Affine::translate(p.to_vec2()) * t * Affine::translate(-p.to_vec2())
 }
 
+/// How much a shape's transform stretches its own x and y axes (1.0 = the size
+/// it was drawn or imported at). Rotation doesn't change it.
+fn axis_scale(t: Affine) -> (f64, f64) {
+    let c = t.as_coeffs();
+    (c[0].hypot(c[1]), c[2].hypot(c[3]))
+}
+
 /// A length field shown in the user's units, stored in mm.
 fn len(ui: &mut Ui, v: &mut f64, units: cutcraft_core::prefs::Units, width: f32) -> bool {
     let f = units.factor();
@@ -61,10 +68,20 @@ pub fn edit_bar(app: &mut App, ui: &mut Ui) {
 
             // ---- size, in mm and %
             let (mut w, mut h) = (b.width(), b.height());
-            let (mut pw, mut ph) = (100.0f64, 100.0f64);
+            // % is the scale against the size the shapes were drawn or imported
+            // at, when the selected shapes share one; otherwise it starts at 100
+            // and scales the selection by that much
+            let scales: Vec<(f64, f64)> = sel.iter().filter_map(|id| app.doc.page().shape(*id)).map(|s| axis_scale(s.transform)).collect();
+            let (cw, ch) = scales
+                .first()
+                .copied()
+                .filter(|f| f.0 > 1e-9 && f.1 > 1e-9 && scales.iter().all(|s| (s.0 - f.0).abs() < 5e-4 && (s.1 - f.1).abs() < 5e-4))
+                .unwrap_or((1.0, 1.0));
+            let (mut pw, mut ph) = (cw * 100.0, ch * 100.0);
+            let pct_tip = crate::i18n::t("Scale compared with the size it was drawn or imported at");
             ui.label("W");
             let wc = len(ui, &mut w, units, W);
-            let pwc = ui.add_sized([58.0, 20.0], DragValue::new(&mut pw).range(1.0..=10000.0).speed(0.5).max_decimals(1).suffix(" %")).changed();
+            let pwc = ui.add_sized([58.0, 20.0], DragValue::new(&mut pw).range(0.01..=100000.0).speed(0.5).max_decimals(1).suffix(" %")).on_hover_text(pct_tip).changed();
             let lock = if app.ps.keep_aspect { crate::icons::Icon::Lock } else { crate::icons::Icon::Unlocked };
             let tip = if app.ps.keep_aspect { crate::i18n::t("Aspect ratio locked - click to unlock") } else { crate::i18n::t("Aspect ratio free - click to lock") };
             if crate::icons::button(ui, lock, 22.0, app.ps.keep_aspect, true, tip).clicked() {
@@ -72,7 +89,7 @@ pub fn edit_bar(app: &mut App, ui: &mut Ui) {
             }
             ui.label("H");
             let hc = len(ui, &mut h, units, W);
-            let phc = ui.add_sized([58.0, 20.0], DragValue::new(&mut ph).range(1.0..=10000.0).speed(0.5).max_decimals(1).suffix(" %")).changed();
+            let phc = ui.add_sized([58.0, 20.0], DragValue::new(&mut ph).range(0.01..=100000.0).speed(0.5).max_decimals(1).suffix(" %")).on_hover_text(pct_tip).changed();
             let ka = app.ps.keep_aspect;
             let (mut sx, mut sy) = (1.0, 1.0);
             if wc && b.width() > 1e-9 {
@@ -84,11 +101,11 @@ pub fn edit_bar(app: &mut App, ui: &mut Ui) {
                 sx = if ka { sy } else { 1.0 };
             }
             if pwc {
-                sx = pw / 100.0;
+                sx = pw / 100.0 / cw;
                 sy = if ka { sx } else { 1.0 };
             }
             if phc {
-                sy = ph / 100.0;
+                sy = ph / 100.0 / ch;
                 sx = if ka { sy } else { 1.0 };
             }
             if (sx - 1.0).abs() > 1e-12 || (sy - 1.0).abs() > 1e-12 {

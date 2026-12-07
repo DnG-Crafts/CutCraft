@@ -1066,6 +1066,7 @@
 "Saved {}": "S-a salvat {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "S-a salvat {} - {} piese: {} tăiate, {} linii desenate. Deschideți în CanvasWorkspace pentru a tăia",
 "Scale": "Scalare",
+"Scale compared with the size it was drawn or imported at": "Scara față de dimensiunea la desenare sau import",
 "Scale the rest into the largest selected shape": "Scalează restul în cea mai mare formă selectată",
 "Scanning…": "Se scanează…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Scanează cadrul de înregistrare tipărit și arată unde e foaia, fără a tăia",

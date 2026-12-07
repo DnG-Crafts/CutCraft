@@ -1066,6 +1066,7 @@
 "Saved {}": "Na-save ang {}",
 "Saved {} - {} piece(s): {} cut, {} drawn line(s). Open it in CanvasWorkspace to cut": "Na-save ang {} - {} piraso: {} gupit, {} iginuhit na linya. Buksan sa CanvasWorkspace para gupitin",
 "Scale": "Scale",
+"Scale compared with the size it was drawn or imported at": "Sukat kumpara sa laki nang iguhit o i-import ito",
 "Scale the rest into the largest selected shape": "I-scale ang iba sa loob ng pinakamalaking napiling hugis",
 "Scanning…": "Nag-i-scan…",
 "Scans the printed registration box and shows where the sheet is, without cutting": "Ini-scan ang naka-print na registration box at ipinapakita kung nasaan ang sheet, nang hindi humihiwa",

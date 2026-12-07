@@ -221,10 +221,10 @@ fn push_regmarks_inline(out: &mut Vec<u8>, opt: &JobOptions) {
             // bottom-left (D). Argument meaning is not fully documented — confirm
             // by a scan. For a live poll-based search use [`encode_staged`].
             let ml = u(r.length);
-            let (iy, ix) = (u(r.inset), u(r.inset));
+            let (iy, ix) = (u(r.top()), u(r.left()));
             push_cmd(out, &format!("MARKB{},{}", iy, ix));
-            push_cmd(out, &format!("MARKC{},{}", iy, u(mw - r.inset)));
-            push_cmd(out, &format!("MARKD{},{}", u(mh - r.inset), ix));
+            push_cmd(out, &format!("MARKC{},{}", iy, u(mw - r.right())));
+            push_cmd(out, &format!("MARKD{},{}", u(mh - r.bottom()), ix));
             push_cmd(out, &format!("DETECT {},{},{},{}", ml, ml, u(sh), u(sw)));
             push_cmd(out, &format!("EYE_AT {},{}", iy, ix));
         }
@@ -328,9 +328,9 @@ pub fn encode_staged(job: &CutJob, opt: &JobOptions) -> Staged {
             let (mw, mh) = opt.media_mm;
             let w = um(r.length);
             let positions = [
-                ("top-left", r.inset, r.inset),
-                ("top-right", mw - r.inset, r.inset),
-                ("bottom-left", r.inset, mh - r.inset),
+                ("top-left", r.left(), r.top()),
+                ("top-right", mw - r.right(), r.top()),
+                ("bottom-left", r.left(), mh - r.bottom()),
             ];
             for (label, x, y) in positions {
                 // The documented optical handshake is ';'-terminated ASCII (the

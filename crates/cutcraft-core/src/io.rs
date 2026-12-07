@@ -121,15 +121,68 @@ fn import_plain(path: &Path, fontdb: Option<Arc<fontdb::Database>>) -> Result<Ve
 
 // ------------------------------------------------------------------ images
 
+/// Pixels per inch assumed for a picture that doesn't say its print size.
+pub const DEFAULT_PPI: f64 = 300.0;
+const MAX_IMAGE_MM: f64 = 610.0;
+
+/// The print resolution (x, y pixels per inch) saved in a PNG (pHYs), JPEG
+/// (JFIF) or BMP header. Values under 100 are ignored: 72 and 96 are what
+/// screen tools write when nobody chose a print size.
+pub fn image_ppi(bytes: &[u8]) -> Option<(f64, f64)> {
+    let be32 = |b: &[u8]| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as f64;
+    let (x, y) = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        let mut i = 8;
+        let mut found = None;
+        while i + 8 <= bytes.len() {
+            let len = be32(&bytes[i..]) as usize;
+            let kind = &bytes[i + 4..i + 8];
+            let data = bytes.get(i + 8..i + 8 + len)?;
+            if kind == b"pHYs" && len >= 9 {
+                if data[8] != 1 {
+                    return None; // aspect ratio only, no size
+                }
+                found = Some((be32(data) * 0.0254, be32(&data[4..]) * 0.0254));
+                break;
+            }
+            if kind == b"IDAT" || kind == b"IEND" {
+                break;
+            }
+            i += 12 + len;
+        }
+        found?
+    } else if bytes.starts_with(&[0xFF, 0xD8]) {
+        // JFIF APP0 follows the start-of-image marker
+        let a = bytes.get(2..18)?;
+        if a[0] != 0xFF || a[1] != 0xE0 || &a[4..9] != b"JFIF\0" {
+            return None;
+        }
+        let (dx, dy) = (u16::from_be_bytes([a[12], a[13]]) as f64, u16::from_be_bytes([a[14], a[15]]) as f64);
+        match a[11] {
+            1 => (dx, dy),
+            2 => (dx * 2.54, dy * 2.54),
+            _ => return None,
+        }
+    } else if bytes.starts_with(b"BM") {
+        let b = bytes.get(38..46)?;
+        let m = |o: usize| i32::from_le_bytes([b[o], b[o + 1], b[o + 2], b[o + 3]]) as f64 * 0.0254;
+        (m(0), m(4))
+    } else {
+        return None;
+    };
+    (x >= 100.0 && y >= 100.0 && x <= 10_000.0 && y <= 10_000.0).then_some((x, y))
+}
+
 pub fn import_image(bytes: &[u8]) -> Result<Shape> {
     let img = image::load_from_memory(bytes)?;
     let (w, h) = (img.width(), img.height());
     let mut png = Vec::new();
     img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)?;
-    // assume 150 dpi for sizing, capped to 200 mm
-    let mut wmm = w as f64 / 150.0 * 25.4;
-    let mut hmm = h as f64 / 150.0 * 25.4;
-    let k = (200.0 / wmm.max(hmm)).min(1.0);
+    // print size: the resolution saved in the file, else 300 PPI; anything
+    // larger than the biggest cutting mats (24 in) is scaled down to fit
+    let (dx, dy) = image_ppi(bytes).unwrap_or((DEFAULT_PPI, DEFAULT_PPI));
+    let mut wmm = w as f64 / dx * 25.4;
+    let mut hmm = h as f64 / dy * 25.4;
+    let k = (MAX_IMAGE_MM / wmm.max(hmm)).min(1.0);
     wmm *= k;
     hmm *= k;
     Ok(Shape {

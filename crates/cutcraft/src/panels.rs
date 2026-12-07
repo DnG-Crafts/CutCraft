@@ -2349,10 +2349,45 @@ fn printcut_panel(app: &mut App, ui: &mut Ui) -> Option<Action> {
             len_field(ui, &mut r.thickness, units);
             ui.end_row();
         }
-        ui.label(if maker3 { crate::i18n::t("Margin from page edge") } else { crate::i18n::t("Inset from edge") });
-        len_field(ui, &mut r.inset, units);
-        ui.end_row();
+        if maker3 {
+            ui.label(crate::i18n::t("Margin from page edge"));
+            len_field(ui, &mut r.inset, units);
+            ui.end_row();
+        } else {
+            // each side can have its own margin, e.g. room at the bottom for a
+            // Silhouette to grip a sheet cut without a mat
+            let mut top = r.top();
+            ui.label(crate::i18n::t("Top margin"));
+            if len_field(ui, &mut top, units).changed() {
+                r.inset_top = Some(top);
+            }
+            ui.end_row();
+            let mut bottom = r.bottom();
+            ui.label(crate::i18n::t("Bottom margin"));
+            if len_field(ui, &mut bottom, units).changed() {
+                r.inset_bottom = Some(bottom);
+            }
+            ui.end_row();
+            ui.label(crate::i18n::t("Left margin"));
+            let old = r.inset;
+            if len_field(ui, &mut r.inset, units).changed() {
+                // sides that followed the left margin keep where they were
+                r.inset_top.get_or_insert(old);
+                r.inset_bottom.get_or_insert(old);
+                r.inset_right.get_or_insert(old);
+            }
+            ui.end_row();
+            let mut right = r.right();
+            ui.label(crate::i18n::t("Right margin"));
+            if len_field(ui, &mut right, units).changed() {
+                r.inset_right = Some(right);
+            }
+            ui.end_row();
+        }
     });
+    if !maker3 {
+        ui.small(crate::i18n::t("Margins are measured from the paper's edges to the marks. Cutting without a mat on a Silhouette? Give the bottom about 25 mm so the rollers can grip the sheet."));
+    }
     if maker3 {
         r.inset = r.inset.max(11.0);
         ui.small(crate::i18n::t("The Maker 3 looks for a 3 mm black box printed 3 mm round your artwork, so it only takes the paper the design needs. Keep the artwork inside the dashed area (the box needs at least 11 mm from the paper's top and left edges; 15 is safest), and anything else dark at least 15 mm outside the box."));

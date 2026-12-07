@@ -78,8 +78,20 @@ pub struct RegMarks {
     pub length: f64,
     /// Line thickness, mm.
     pub thickness: f64,
-    /// Inset from the page edge, mm.
+    /// Inset from the page edge, mm: the left side, and the other sides too
+    /// unless they have their own.
     pub inset: f64,
+    /// Inset from the top edge, mm, when it differs from `inset`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inset_top: Option<f64>,
+    /// Inset from the bottom edge, mm, when it differs from `inset` (a
+    /// Silhouette cutting without a mat needs about 25 mm there to grip the sheet).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inset_bottom: Option<f64>,
+    /// Inset from the right edge, mm, when it differs from `inset`. With all
+    /// four set the marks can sit anywhere on the sheet, not only centred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inset_right: Option<f64>,
     #[serde(default)]
     pub style: MarkStyle,
     /// Maker 3: how much of the box to scan.
@@ -89,11 +101,40 @@ pub struct RegMarks {
 
 impl Default for RegMarks {
     fn default() -> Self {
-        RegMarks { enabled: false, length: 20.0, thickness: 0.5, inset: 10.0, style: MarkStyle::Corners, scan: BoxScan::Full }
+        RegMarks { enabled: false, length: 20.0, thickness: 0.5, inset: 10.0, inset_top: None, inset_bottom: None, inset_right: None, style: MarkStyle::Corners, scan: BoxScan::Full }
     }
 }
 
 impl RegMarks {
+    /// Inset from the left edge, mm.
+    pub fn left(&self) -> f64 {
+        self.inset
+    }
+
+    /// Inset from the right edge, mm.
+    pub fn right(&self) -> f64 {
+        match self.style {
+            MarkStyle::SensorBox => self.inset,
+            MarkStyle::Corners => self.inset_right.unwrap_or(self.inset),
+        }
+    }
+
+    /// Inset from the top edge, mm. The Maker 3's sensor box uses one margin.
+    pub fn top(&self) -> f64 {
+        match self.style {
+            MarkStyle::SensorBox => self.inset,
+            MarkStyle::Corners => self.inset_top.unwrap_or(self.inset),
+        }
+    }
+
+    /// Inset from the bottom edge, mm.
+    pub fn bottom(&self) -> f64 {
+        match self.style {
+            MarkStyle::SensorBox => self.inset,
+            MarkStyle::Corners => self.inset_bottom.unwrap_or(self.inset),
+        }
+    }
+
     /// Filled outlines of the marks for printing (page coordinates).
     pub fn print_geometry(&self, page_w: f64, page_h: f64) -> Vec<BezPath> {
         if !self.enabled {
@@ -103,15 +144,15 @@ impl RegMarks {
             // drawn round the artwork: see print_marks
             return vec![];
         }
-        let (i, l, t) = (self.inset, self.length, self.thickness);
+        let (i, top, l, t) = (self.left(), self.top(), self.length, self.thickness);
         let sq = 5.0_f64.min(l);
-        let mut v = vec![geom::rect_path(Rect::new(i, i, i + sq, i + sq))];
+        let mut v = vec![geom::rect_path(Rect::new(i, top, i + sq, top + sq))];
         // top-right L
-        let x1 = page_w - i;
-        v.push(geom::rect_path(Rect::new(x1 - l, i, x1, i + t)));
-        v.push(geom::rect_path(Rect::new(x1 - t, i, x1, i + l)));
+        let x1 = page_w - self.right();
+        v.push(geom::rect_path(Rect::new(x1 - l, top, x1, top + t)));
+        v.push(geom::rect_path(Rect::new(x1 - t, top, x1, top + l)));
         // bottom-left L
-        let y1 = page_h - i;
+        let y1 = page_h - self.bottom();
         v.push(geom::rect_path(Rect::new(i, y1 - t, i + l, y1)));
         v.push(geom::rect_path(Rect::new(i, y1 - l, i + t, y1)));
         v
@@ -123,13 +164,13 @@ impl RegMarks {
             let m = self.inset + SENSOR_BOX_THICKNESS + SENSOR_BOX_GAP;
             return Rect::new(m, m, page_w - m, page_h - m);
         }
-        let m = self.inset + self.length.max(5.0) * 0.5 + 2.0;
-        Rect::new(m, m, page_w - m, page_h - m)
+        let m = self.length.max(5.0) * 0.5 + 2.0;
+        Rect::new(self.left() + m, self.top() + m, page_w - self.right() - m, page_h - self.bottom() - m)
     }
 
     /// Distance between the outer corners of the marks, used by the cutter's search.
     pub fn span(&self, page_w: f64, page_h: f64) -> (f64, f64) {
-        (page_w - 2.0 * self.inset, page_h - 2.0 * self.inset)
+        (page_w - self.left() - self.right(), page_h - self.top() - self.bottom())
     }
 }
 
